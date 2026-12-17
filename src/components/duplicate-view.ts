@@ -24,7 +24,7 @@ export const EXISTING_EFFECT_LABELS: Record<AffectsExisting['effect'], string> =
   {
     canceled: '취소될 수 있음',
     reduced: '감액될 수 있음',
-    unknown: '영향이 있을 수 있음 (확인 필요)',
+    unknown: '영향을 받을 수 있음 (확인 필요)',
   };
 
 export const formatKrw = (n: number): string =>
