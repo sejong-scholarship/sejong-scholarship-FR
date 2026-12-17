@@ -57,6 +57,8 @@ type RequestOptions = {
   /** true면 access token(Bearer)을 붙이고, 401이면 refresh 한 번 뒤 다시 요청한다. */
   auth?: boolean;
   signal?: AbortSignal;
+  /** Accept 헤더. 기본은 JSON. */
+  accept?: string;
 };
 
 let refreshing: { promise: Promise<string | null>; generation: number } | null =
@@ -117,9 +119,11 @@ export function refreshAccessToken(): Promise<string | null> {
 function send(
   method: string,
   path: string,
-  { body, adminKey, auth, signal }: RequestOptions,
+  { body, adminKey, auth, signal, accept }: RequestOptions,
 ): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = {
+    Accept: accept ?? 'application/json',
+  };
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   if (body !== undefined && !isForm)
     headers['Content-Type'] = 'application/json';
@@ -141,14 +145,14 @@ function send(
 }
 
 /**
- * JSON API 요청. 2xx가 아니면 ApiError를 던지고, 204는 undefined를 돌려준다.
- * 응답 타입은 src/api/schema.d.ts(생성물)에서 가져다 쓴다.
+ * 응답 본문을 읽지 않는 요청 (파일 다운로드용). 2xx가 아니면 ApiError를 던진다.
+ * 401이면 refresh 한 번 뒤 다시 요청한다.
  */
-export async function apiRequest<T>(
+export async function apiRequestRaw(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   options: RequestOptions = {},
-): Promise<T> {
+): Promise<Response> {
   let res = await send(method, path, options);
   if (res.status === 401 && options.auth) {
     const token = await refreshAccessToken();
@@ -159,6 +163,19 @@ export async function apiRequest<T>(
     }
   }
   if (!res.ok) throw await toApiError(res);
+  return res;
+}
+
+/**
+ * JSON API 요청. 2xx가 아니면 ApiError를 던지고, 204는 undefined를 돌려준다.
+ * 응답 타입은 src/api/schema.d.ts(생성물)에서 가져다 쓴다.
+ */
+export async function apiRequest<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const res = await apiRequestRaw(method, path, options);
   if (res.status === 204) return undefined as T;
   // 202처럼 본문이 비어 있을 수 있다
   const text = await res.text();
