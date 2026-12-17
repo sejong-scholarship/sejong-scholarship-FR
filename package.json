@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write src/ scripts/",
-    "api:types": "node scripts/gen-api-types.mjs"
+    "api:types": "node scripts/gen-api-types.mjs",
+    "pwa:icons": "pwa-assets-generator"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
@@ -35,6 +36,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vite-pwa/assets-generator": "2.0.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
     "openapi-typescript": "^7.13.0",
@@ -44,7 +46,10 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-build": "7.4.1",
+    "workbox-window": "7.4.1"
   },
   "overrides": {
     "openapi-typescript": {

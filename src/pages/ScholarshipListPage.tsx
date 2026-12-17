@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   APPLY_ROUTE_LABELS,
@@ -11,28 +11,20 @@ import {
 } from '../api/scholarships';
 import { inputClass, subButtonClass } from '../components/Field';
 import { DUPLICATE_SHORT } from '../components/duplicate-view';
+import { buildEntries } from '../calendar/model';
+import { IcsExport } from '../calendar/IcsExport';
+import { DeadlineBadge } from '../components/DeadlineBadge';
 import { JudgmentBadge } from '../components/JudgmentBadge';
 import { useComposedJudgments } from '../matching/hooks';
 import type { ComposedSummary, FinalResult } from '../matching/compose';
+import {
+  isJudgmentFilter,
+  JUDGMENT_FILTERS,
+  type JudgmentFilter,
+} from '../matching/judgment-filter';
 import { EmptyState, ErrorState, LoadingState } from '../components/status';
 
 const PAGE_SIZE = 20;
-
-// 맞춤 판정 필터 (기본: 지원 가능 + 확인 필요)
-const JUDGMENT_FILTERS = {
-  default: {
-    label: '지원 가능 + 확인 필요',
-    pass: ['eligible', 'check_needed'],
-  },
-  eligible: { label: '지원 가능', pass: ['eligible'] },
-  check_needed: { label: '확인 필요', pass: ['check_needed'] },
-  ineligible: { label: '지원 불가', pass: ['ineligible'] },
-  all: { label: '전체', pass: ['eligible', 'check_needed', 'ineligible'] },
-} as const satisfies Record<string, { label: string; pass: FinalResult[] }>;
-type JudgmentFilter = keyof typeof JUDGMENT_FILTERS;
-
-const isJudgmentFilter = (v: string | null): v is JudgmentFilter =>
-  v !== null && Object.hasOwn(JUDGMENT_FILTERS, v);
 
 // PRD-005 공고 목록 + 맞춤 판정 배지·필터
 export function ScholarshipListPage() {
@@ -73,6 +65,14 @@ export function ScholarshipListPage() {
       return !j || pass.includes(j.result);
     });
   }, [allQuery.data, judgmentMap, judgmentFilter]);
+
+  const [now] = useState(() => new Date());
+  // .ics 내보내기 후보: 판정 필터를 거친 공고 전체 (판정이 없으면 지금 페이지 공고)
+  const exportEntries = useMemo(
+    () =>
+      buildEntries(visible ?? pagedQuery.data?.items ?? [], judgmentMap, now),
+    [visible, pagedQuery.data, judgmentMap, now],
+  );
 
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -209,6 +209,7 @@ export function ScholarshipListPage() {
         </label>
       </div>
 
+      {!waiting && <IcsExport entries={exportEntries} />}
       {waiting && <LoadingState />}
       {query.isError && (
         <ErrorState
@@ -262,9 +263,12 @@ export function ScholarshipListPage() {
                   {s.category && ` · ${CATEGORY_LABELS[s.category]}`}
                   {s.applyRoute && ` · ${APPLY_ROUTE_LABELS[s.applyRoute]}`}
                 </p>
-                <p className="text-sm">
-                  마감 {formatDate(s.deadline)}
-                  {s.amountSummary && ` · ${s.amountSummary}`}
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  <span>
+                    마감 {formatDate(s.deadline)}
+                    {s.amountSummary && ` · ${s.amountSummary}`}
+                  </span>
+                  <DeadlineBadge deadline={s.deadline} />
                 </p>
               </li>
             ))}

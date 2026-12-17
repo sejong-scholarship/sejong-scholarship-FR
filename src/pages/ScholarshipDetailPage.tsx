@@ -9,6 +9,7 @@ import {
 } from '../api/scholarships';
 import { ApiError } from '../api/client';
 import { fetchProfile, profileKey } from '../api/profile';
+import { DeadlineBadge } from '../components/DeadlineBadge';
 import { JudgmentPanel } from '../components/JudgmentPanel';
 import { SafeLink } from '../components/SafeLink';
 import { useComposedJudgment } from '../matching/hooks';
@@ -99,7 +100,10 @@ export function ScholarshipDetailPage() {
           <dt className="text-gray-500">신청 경로</dt>
           <dd>{s.applyRoute ? APPLY_ROUTE_LABELS[s.applyRoute] : '-'}</dd>
           <dt className="text-gray-500">마감</dt>
-          <dd>{formatDate(s.deadline)}</dd>
+          <dd className="flex flex-wrap items-center gap-2">
+            {formatDate(s.deadline)}
+            <DeadlineBadge deadline={s.deadline} />
+          </dd>
           <dt className="text-gray-500">금액</dt>
           <dd>{s.amountSummary ?? '-'}</dd>
           <dt className="text-gray-500">게시일</dt>
