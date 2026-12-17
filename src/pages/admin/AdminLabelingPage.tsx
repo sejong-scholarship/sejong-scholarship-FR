@@ -110,11 +110,14 @@ export function AdminLabelingPage() {
       {health.isPending ? (
         <LoadingState label="라벨링 도구 확인 중…" />
       ) : health.data ? (
-        <iframe
-          title="정답셋 라벨링 도구"
-          src={TOOL_URL}
-          className="min-h-0 w-full flex-1 rounded border border-gray-300 bg-white"
-        />
+        // 본문 폭(max-w-4xl)보다 넓게 펼쳐 3단 화면이 잘리지 않게 한다.
+        <div className="relative left-1/2 min-h-0 w-[min(96vw,1600px)] flex-1 -translate-x-1/2">
+          <iframe
+            title="정답셋 라벨링 도구"
+            src={TOOL_URL}
+            className="h-full w-full rounded border border-gray-300 bg-white"
+          />
+        </div>
       ) : (
         <ToolDown onRetry={() => void health.refetch()} />
       )}
