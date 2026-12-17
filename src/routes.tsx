@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { Layout } from './components/Layout';
 import { RouteError } from './components/RouteError';
+import { AdminCollectionPage } from './pages/admin/AdminCollectionPage';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminReviewPage } from './pages/admin/AdminReviewPage';
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
         element: <AdminLayout />,
         children: [
           { index: true, element: <AdminHomePage /> },
+          { path: 'collection', element: <AdminCollectionPage /> },
           { path: 'scholarships/new', element: <AdminScholarshipNewPage /> },
           { path: 'review', element: <AdminReviewPage /> },
         ],
