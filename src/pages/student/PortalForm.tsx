@@ -13,7 +13,9 @@ type Values = { studentId: string; password: string };
 type Props = {
   onVerified: (prefill: PortalPrefill) => void;
   /** 포털을 쓸 수 없을 때 (503) 학교 메일 카드로 안내 */
-  onUnavailable: () => void;
+  onUnavailable: (failure: { message: string; locked: boolean }) => void;
+  /** 포털 계정이 잠긴 것으로 확인되면 제출을 막는다 */
+  locked?: boolean;
 };
 
 /**
@@ -21,7 +23,11 @@ type Props = {
  * 제출하는 즉시 입력란에서 지운다 (성공·실패 모두). 상태·스토리지·URL·캐시에 두지 않는다.
  * useMutation은 변수를 캐시에 보관하므로 쓰지 않는다.
  */
-export function PortalForm({ onVerified, onUnavailable }: Props) {
+export function PortalForm({
+  onVerified,
+  onUnavailable,
+  locked = false,
+}: Props) {
   const {
     register,
     handleSubmit,
@@ -40,7 +46,8 @@ export function PortalForm({ onVerified, onUnavailable }: Props) {
     } catch (err) {
       const failure = portalErrorMessage(err);
       setError(failure.message);
-      if (failure.fallbackToEmail) onUnavailable();
+      if (failure.fallbackToEmail)
+        onUnavailable({ message: failure.message, locked: !!failure.locked });
     }
   });
 
@@ -96,7 +103,11 @@ export function PortalForm({ onVerified, onUnavailable }: Props) {
           {error}
         </p>
       )}
-      <button type="submit" disabled={isSubmitting} className={buttonClass}>
+      <button
+        type="submit"
+        disabled={isSubmitting || locked}
+        className={buttonClass}
+      >
         {isSubmitting ? '인증 중…' : '포털로 인증하기'}
       </button>
     </form>

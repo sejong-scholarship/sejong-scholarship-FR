@@ -42,7 +42,12 @@ export function isNotVerifiedError(err: unknown): boolean {
   return err instanceof ApiError && err.code === 'STUDENT_NOT_VERIFIED';
 }
 
-export type PortalFailure = { message: string; fallbackToEmail: boolean };
+export type PortalFailure = {
+  message: string;
+  fallbackToEmail: boolean;
+  /** 포털 계정 잠김 — 다시 시도 버튼을 막는다 */
+  locked?: boolean;
+};
 
 /** 포털 인증 실패를 문구로. 서버 메시지는 그대로 보여주지 않는다. */
 export function portalErrorMessage(err: unknown): PortalFailure {
@@ -53,6 +58,13 @@ export function portalErrorMessage(err: unknown): PortalFailure {
     return {
       message: '포털 인증을 사용할 수 없습니다. 학교 메일 인증을 이용하세요.',
       fallbackToEmail: true,
+    };
+  if (code === 'PORTAL_ACCOUNT_LOCKED')
+    return {
+      message:
+        '포털 계정이 잠겼습니다. 포털에서 비밀번호를 재설정한 뒤 다시 시도하세요. 지금은 학교 메일 인증을 이용할 수 있습니다.',
+      fallbackToEmail: true,
+      locked: true,
     };
   if (code === 'PORTAL_AUTH_FAILED')
     return plain(
@@ -66,7 +78,7 @@ export function portalErrorMessage(err: unknown): PortalFailure {
     return plain('이미 인증된 학번입니다. 다른 계정에서 사용 중입니다.');
   if (status === 429 || code === 'RATE_LIMITED')
     return plain(
-      '포털 계정 잠금을 막기 위해 잠시 후 다시 시도해 주세요. (10분 뒤)',
+      '포털 계정 잠금을 막기 위한 제한으로 잠시 후 다시 시도해 주세요. 급하면 학교 메일 인증을 이용하세요.',
     );
   if (code === 'VALIDATION_FAILED')
     return plain('학번은 숫자 6~12자리로 입력하세요.');

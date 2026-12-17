@@ -53,7 +53,8 @@ export function VerifyStudentPage() {
   const needed = (location.state as { needed?: boolean } | null)?.needed;
   const [method, setMethod] = useState<Method | null>(null);
   const [redo, setRedo] = useState(false);
-  const [portalDown, setPortalDown] = useState(false);
+  const [portalNote, setPortalNote] = useState<string>();
+  const [portalLocked, setPortalLocked] = useState(false);
 
   const verification = user?.studentVerification ?? null;
   const showMethods = !verification || redo;
@@ -113,8 +114,10 @@ export function VerifyStudentPage() {
           >
             <PortalForm
               onVerified={(p) => void onVerified(p)}
-              onUnavailable={() => {
-                setPortalDown(true);
+              locked={portalLocked}
+              onUnavailable={({ message, locked }) => {
+                setPortalNote(message);
+                if (locked) setPortalLocked(true);
                 setMethod('email');
               }}
             />
@@ -126,10 +129,9 @@ export function VerifyStudentPage() {
             onSelect={() => setMethod('email')}
             buttonLabel="학교 메일로 인증하기 선택"
           >
-            {portalDown && (
+            {portalNote && (
               <p role="alert" className="mb-3 text-sm text-red-700">
-                포털 인증을 지금은 사용할 수 없습니다. 학교 메일 인증을
-                이용하세요.
+                {portalNote}
               </p>
             )}
             <SjuEmailForm />

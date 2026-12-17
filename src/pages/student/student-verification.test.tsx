@@ -197,7 +197,7 @@ describe('포털 인증', () => {
     [400, 'PORTAL_AUTH_FAILED', '포털 로그인에 실패했습니다'],
     [403, 'NOT_ENROLLED', '재학 또는 휴학 상태가 아니어서'],
     [409, 'STUDENT_ID_IN_USE', '이미 인증된 학번입니다'],
-    [429, 'RATE_LIMITED', '포털 계정 잠금을 막기 위해 잠시 후 다시'],
+    [429, 'RATE_LIMITED', '포털 계정 잠금을 막기 위한 제한으로 잠시 후 다시'],
   ])('%s %s 문구', async (status, code, text) => {
     verifiableApi({}, () => apiError(status, code, `서버 메시지 ${SECRET}`));
     const user = userEvent.setup();
@@ -208,6 +208,41 @@ describe('포털 인증', () => {
     expect(alert).toHaveTextContent(text);
     // 서버 메시지를 그대로 보여주지 않는다
     expect(alert).not.toHaveTextContent('서버 메시지');
+  });
+
+  it('429 문구에 학교 메일 인증 대안이 들어 있다', async () => {
+    verifiableApi({}, () => apiError(429, 'RATE_LIMITED', 'x'));
+    const user = userEvent.setup();
+    renderRoute('/verify-student');
+    await openPortal(user);
+    await submitPortal(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '학교 메일 인증을 이용하세요',
+    );
+  });
+
+  it('403 PORTAL_ACCOUNT_LOCKED면 잠김 안내 + 메일 카드로 이동하고 포털 재시도 버튼은 비활성이다', async () => {
+    verifiableApi({}, () => apiError(403, 'PORTAL_ACCOUNT_LOCKED', 'x'));
+    const user = userEvent.setup();
+    renderRoute('/verify-student');
+    await openPortal(user);
+    await submitPortal(user);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      '포털 계정이 잠겼습니다. 포털에서 비밀번호를 재설정한 뒤 다시 시도하세요',
+    );
+    expect(alert).toHaveTextContent('학교 메일 인증');
+    expect(
+      within(
+        screen.getByRole('region', { name: '학교 메일 인증' }),
+      ).getByLabelText('학교 메일 주소'),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: '포털로 인증하기 선택' }),
+    );
+    expect(
+      screen.getByRole('button', { name: '포털로 인증하기' }),
+    ).toBeDisabled();
   });
 
   it('503이면 학교 메일 인증을 이용하라고 안내하고 메일 카드를 연다', async () => {
