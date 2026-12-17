@@ -94,12 +94,20 @@ export function ScholarshipListPage() {
     <section>
       <h1 className="mb-4 text-xl font-bold">공고 목록</h1>
       {(judgments.status === 'anonymous' ||
+        judgments.status === 'unverified' ||
         judgments.status === 'no-profile') && (
         <p
           role="note"
           className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"
         >
-          {judgments.status === 'anonymous' ? (
+          {judgments.status === 'unverified' ? (
+            <>
+              <Link to="/verify-student" className="underline">
+                재학생 인증
+              </Link>{' '}
+              후 맞춤 판정을 볼 수 있습니다.
+            </>
+          ) : judgments.status === 'anonymous' ? (
             <>
               <Link to="/login" className="underline">
                 로그인하고

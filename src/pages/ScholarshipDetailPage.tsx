@@ -167,6 +167,15 @@ function JudgmentSection({ judgment, found, onJump }: SectionProps) {
         프로필을 입력하면 조건별 맞춤 판정을 볼 수 있습니다.
       </p>
     );
+  else if (judgment.status === 'unverified')
+    content = (
+      <p role="note" className="rounded bg-blue-50 p-3 text-sm text-blue-900">
+        <Link to="/verify-student" className="underline">
+          재학생 인증
+        </Link>{' '}
+        후 조건별 맞춤 판정을 볼 수 있습니다.
+      </p>
+    );
   else if (judgment.status === 'no-profile')
     content = (
       <p role="note" className="rounded bg-blue-50 p-3 text-sm text-blue-900">

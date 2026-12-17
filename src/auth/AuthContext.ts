@@ -7,6 +7,8 @@ export type AuthState = {
   user: Me | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** /me를 다시 읽어 재학생 인증 상태 등을 갱신한다 */
+  refreshUser: () => Promise<void>;
 };
 
 export const AuthContext = createContext<AuthState | null>(null);

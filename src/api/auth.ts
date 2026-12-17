@@ -66,8 +66,6 @@ export function authErrorMessage(err: unknown, fallback: string): string {
   const status = (err as { status?: number } | null)?.status;
   if (status === 429 || code === 'RATE_LIMITED')
     return '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
-  if (code === 'EMAIL_DOMAIN_NOT_ALLOWED')
-    return '세종대학교 메일(@sju.ac.kr)만 가입할 수 있습니다.';
   if (code === 'INVALID_CREDENTIALS')
     return '이메일 또는 비밀번호가 맞지 않습니다.';
   if (code === 'TOKEN_INVALID')

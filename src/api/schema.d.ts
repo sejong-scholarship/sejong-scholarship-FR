@@ -155,6 +155,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/student-verification/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * STU-1 포털 인증 (학번 + 포털 비밀번호)
+         * @description 포털 비밀번호는 이 요청 안에서만 쓰고 저장·로그 출력하지 않는다. 학번은 HMAC-SHA256 해시로만 저장. 응답의 prefill로 프로필 폼을 미리 채운다. 요청 제한: 사용자 10분 5회 · 학번 10분 3회 · IP 10분 20회 (실패도 차감).
+         */
+        post: operations["StudentVerificationController_verifyByPortal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/student-verification/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** STU-2 학교 메일(@sju.ac.kr) 인증 링크 요청 (항상 같은 응답) */
+        post: operations["StudentVerificationController_requestEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/student-verification/email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** STU-3 학교 메일 인증 확인 */
+        post: operations["StudentVerificationController_confirmEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scholarships": {
         parameters: {
             query?: never;
@@ -393,8 +447,8 @@ export interface components {
         };
         SignupDto: {
             /**
-             * @description 허용 도메인만 (ALLOWED_EMAIL_DOMAINS)
-             * @example student@sju.ac.kr
+             * @description 아무 메일 (도메인 제한 없음)
+             * @example student@example.com
              */
             email: string;
             /** @description 10자 이상, 72바이트 이하, 이메일과 달라야 함 */
@@ -437,6 +491,12 @@ export interface components {
              */
             expiresIn: number;
         };
+        StudentVerificationDto: {
+            /** @enum {string} */
+            method: "portal" | "sju_email";
+            /** Format: date-time */
+            verifiedAt: string;
+        };
         MeDto: {
             /** Format: uuid */
             id: string;
@@ -444,6 +504,8 @@ export interface components {
             email: string;
             /** Format: date-time */
             createdAt: string;
+            /** @description 재학생 인증 상태. 인증 전이면 null (PRD-008) */
+            studentVerification: components["schemas"]["StudentVerificationDto"] | null;
         };
         ProfileDataDto: {
             /** @enum {string} */
@@ -456,6 +518,43 @@ export interface components {
         DeleteMeDto: {
             /** @description 탈퇴 확인용 현재 비밀번호 */
             password: string;
+        };
+        PortalVerifyDto: {
+            /**
+             * @description 학번 (숫자 6~12자리). 해시로만 저장
+             * @example 21000000
+             */
+            studentId: string;
+            /** @description 포털 비밀번호. 이 요청 안에서만 쓰고 저장·로그 출력하지 않는다 */
+            password: string;
+        };
+        PortalPrefillDto: {
+            /** @description 학과 코드. 포털 학과명을 못 찾으면 빈 배열 */
+            departments: string[];
+            gradeLevel?: number;
+            /**
+             * @description 프로필 enrollment_status
+             * @enum {string}
+             */
+            enrollmentStatus?: "enrolled" | "on_leave";
+        };
+        PortalVerifiedDto: {
+            /** @enum {string} */
+            method: "portal";
+            /** Format: date-time */
+            verifiedAt: string;
+            prefill: components["schemas"]["PortalPrefillDto"];
+        };
+        SjuEmailDto: {
+            /**
+             * @description @sju.ac.kr 주소만
+             * @example student@sju.ac.kr
+             */
+            sjuEmail: string;
+        };
+        ConfirmSjuEmailDto: {
+            /** @description 인증 링크의 token */
+            token: string;
         };
         ScholarshipSummaryDto: {
             /**
@@ -934,7 +1033,7 @@ export interface operations {
                     "application/json": components["schemas"]["AcceptedDto"];
                 };
             };
-            /** @description VALIDATION_FAILED · EMAIL_DOMAIN_NOT_ALLOWED */
+            /** @description VALIDATION_FAILED */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1263,6 +1362,190 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description STUDENT_NOT_VERIFIED (재학생 인증 전) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentVerificationController_verifyByPortal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalVerifyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalVerifiedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED · PORTAL_AUTH_FAILED (포털 로그인 실패) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description NOT_ENROLLED (재학·휴학 아님) · PORTAL_ACCOUNT_LOCKED (포털 계정 잠김, 해당 학번 24시간 차단) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STUDENT_ID_IN_USE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PORTAL_UNAVAILABLE (포털 장애·응답 이상·PORTAL_AUTH_ENABLED=false) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentVerificationController_requestEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SjuEmailDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (@sju.ac.kr 주소가 아님) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentVerificationController_confirmEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSjuEmailDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED · TOKEN_INVALID (없음·만료·사용됨·남의 토큰 구분 안 함) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description SJU_EMAIL_IN_USE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     ScholarshipsController_list: {
@@ -1359,6 +1642,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description STUDENT_NOT_VERIFIED (재학생 인증 전) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             /** @description PROFILE_NOT_FOUND */
             404: {
                 headers: {
@@ -1392,6 +1684,15 @@ export interface operations {
             };
             /** @description UNAUTHORIZED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STUDENT_NOT_VERIFIED (재학생 인증 전) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

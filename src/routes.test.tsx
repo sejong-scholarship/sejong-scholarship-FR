@@ -26,6 +26,10 @@ describe('라우팅', () => {
           id: 'u1',
           email: 'a@sju.ac.kr',
           createdAt: '2026-12-17T00:00:00Z',
+          studentVerification: {
+            method: 'sju_email',
+            verifiedAt: '2026-12-17T00:00:00Z',
+          },
         }),
       'GET /me/profile': () => apiError(404, 'NOT_FOUND', '없음'),
       'GET /admin/notices': () =>
@@ -41,6 +45,8 @@ describe('라우팅', () => {
     ['/scholarships/42', '공고 상세'],
     ['/signup', '회원가입'],
     ['/verify-email', '메일 인증'],
+    ['/verify-student', '재학생 인증'],
+    ['/verify-student-email', '학교 메일 인증'],
     ['/profile', '프로필'],
     ['/calendar', '마감 캘린더'],
     ['/admin', '관리자'],
