@@ -7,6 +7,8 @@ import {
 import {
   GRADE_METHOD,
   GRADE_OPTIONS,
+  KIND_NAMES,
+  PASS_OPTIONS,
   PASS_METHOD,
   buildTermGrades,
   computeTerms,
@@ -15,6 +17,7 @@ import {
   parseTranscriptFile,
   unknownTermLabels,
   type Course,
+  type RowIssue,
   type LeaveAnswer,
   type RetakeEntry,
   type TermKind,
@@ -25,11 +28,8 @@ type Props = {
   onApply: (terms: TermGrade[], cumulativeGpa: number | undefined) => void;
 };
 
-const KIND_LABEL: Record<TermKind, string> = {
-  seasonal: '계절학기 (정규 계산 제외)',
-  regular1: '1학기로 취급',
-  regular2: '2학기로 취급',
-};
+const KIND_OPTIONS: TermKind[] = ['regular1', 'regular2', 'summer', 'winter'];
+const RETAKE_TERMS = KIND_OPTIONS.map((k) => KIND_NAMES[k]);
 
 const emptyRetake = {
   year: '',
@@ -44,6 +44,7 @@ const emptyRetake = {
 export function GradeImport({ onApply }: Props) {
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [error, setError] = useState<string>();
+  const [issues, setIssues] = useState<RowIssue[]>([]);
   const [labelKinds, setLabelKinds] = useState<Record<string, TermKind>>({});
   const [leaves, setLeaves] = useState<Record<string, LeaveAnswer>>({});
   const [hasRetake, setHasRetake] = useState<'' | 'yes' | 'no'>('');
@@ -61,17 +62,35 @@ export function GradeImport({ onApply }: Props) {
     [courses],
   );
 
-  const onFile = async (file: File | undefined) => {
+  const unresolved = unknownLabels.filter((l) => !labelKinds[l]);
+  const retakeAnswered =
+    hasRetake === 'no' || (hasRetake === 'yes' && retakes.length > 0);
+  const blocker =
+    unresolved.length > 0
+      ? '처음 보는 학기 표기의 구분을 모두 골라 주세요.'
+      : hasRetake === ''
+        ? '재수강 질문에 답해 주세요.'
+        : !retakeAnswered
+          ? "재수강한 과목을 추가하거나 '아니요'를 선택하세요"
+          : undefined;
+
+  const onFile = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    // 같은 파일을 다시 골라도 change가 일어나도록 입력값을 비운다
+    input.value = '';
     if (!file) return;
     setError(undefined);
     try {
-      setCourses(await parseTranscriptFile(file));
+      const result = await parseTranscriptFile(file);
+      setCourses(result.courses);
+      setIssues(result.issues);
       setLabelKinds({});
       setLeaves({});
       setRetakes([]);
       setHasRetake('');
     } catch (err) {
       setCourses(null);
+      setIssues([]);
       setError(err instanceof Error ? err.message : '파일을 읽지 못했습니다.');
     }
   };
@@ -93,7 +112,7 @@ export function GradeImport({ onApply }: Props) {
         name: draft.name.trim(),
         credits,
         method: draft.method,
-        grade: draft.method === GRADE_METHOD ? draft.grade : 'P',
+        grade: draft.grade,
       },
     ]);
     setDraft({ ...emptyRetake, termLabel: draft.termLabel });
@@ -113,7 +132,7 @@ export function GradeImport({ onApply }: Props) {
           id="grade-file"
           type="file"
           accept=".xlsx"
-          onChange={(e) => void onFile(e.target.files?.[0])}
+          onChange={(e) => void onFile(e.target)}
         />
         {error && (
           <p role="alert" className="mt-2 text-sm text-red-700">
@@ -131,7 +150,7 @@ export function GradeImport({ onApply }: Props) {
       {unknownLabels.length > 0 && (
         <div className="rounded bg-yellow-50 p-2 text-sm">
           <p className="mb-1">
-            처음 보는 학기 표기입니다. 정규학기인지 골라 주세요.
+            처음 보는 학기 표기입니다. 어느 학기인지 골라 주세요.
           </p>
           {unknownLabels.map((label) => (
             <label key={label} className="mr-4 inline-flex items-center gap-1">
@@ -139,22 +158,41 @@ export function GradeImport({ onApply }: Props) {
               <select
                 aria-label={`${label} 학기 구분`}
                 className="rounded border border-gray-300 px-1"
-                value={labelKinds[label] ?? 'seasonal'}
+                value={labelKinds[label] ?? ''}
                 onChange={(e) =>
-                  setLabelKinds((k) => ({
-                    ...k,
-                    [label]: e.target.value as TermKind,
-                  }))
+                  setLabelKinds((k) => {
+                    const { [label]: _removed, ...rest } = k;
+                    return e.target.value
+                      ? { ...rest, [label]: e.target.value as TermKind }
+                      : rest;
+                  })
                 }
               >
-                {(Object.keys(KIND_LABEL) as TermKind[]).map((k) => (
+                <option value="">선택하세요</option>
+                {KIND_OPTIONS.map((k) => (
                   <option key={k} value={k}>
-                    {KIND_LABEL[k]}
+                    {KIND_NAMES[k]}
                   </option>
                 ))}
               </select>
             </label>
           ))}
+        </div>
+      )}
+
+      {issues.length > 0 && (
+        <div role="alert" className="rounded bg-red-50 p-2 text-sm">
+          <p className="mb-1">
+            읽지 못한 행이 있어 계산에서 제외했습니다. 필요하면 아래 재수강 과목
+            추가로 보완하세요.
+          </p>
+          <ul className="list-disc pl-5">
+            {issues.map((i) => (
+              <li key={i.line}>
+                {i.line}행 {i.name || '(과목명 없음)'} — {i.message}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -255,7 +293,7 @@ export function GradeImport({ onApply }: Props) {
               setRetakes([]);
             }}
           />{' '}
-          아니오
+          아니요
         </label>
         {hasRetake === 'yes' && (
           <div className="space-y-2 rounded bg-gray-50 p-2">
@@ -278,8 +316,9 @@ export function GradeImport({ onApply }: Props) {
                     setDraft({ ...draft, termLabel: e.target.value })
                   }
                 >
-                  <option>1학기</option>
-                  <option>2학기</option>
+                  {RETAKE_TERMS.map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
                   {unknownLabels.map((l) => (
                     <option key={l}>{l}</option>
                   ))}
@@ -310,29 +349,35 @@ export function GradeImport({ onApply }: Props) {
                   className={`${inputClass} w-24`}
                   value={draft.method}
                   onChange={(e) =>
-                    setDraft({ ...draft, method: e.target.value })
+                    setDraft({
+                      ...draft,
+                      method: e.target.value,
+                      // P/NP는 NP, GRADE는 A0를 기본으로 (등급 종류가 다르다)
+                      grade: e.target.value === GRADE_METHOD ? 'A0' : 'NP',
+                    })
                   }
                 >
                   <option value={GRADE_METHOD}>GRADE</option>
                   <option value={PASS_METHOD}>P/NP</option>
                 </select>
               </label>
-              {draft.method === GRADE_METHOD && (
-                <label>
-                  그때 받은 등급
-                  <select
-                    className={`${inputClass} w-20`}
-                    value={draft.grade}
-                    onChange={(e) =>
-                      setDraft({ ...draft, grade: e.target.value })
-                    }
-                  >
-                    {GRADE_OPTIONS.map((g) => (
-                      <option key={g}>{g}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
+              <label>
+                그때 받은 등급
+                <select
+                  className={`${inputClass} w-20`}
+                  value={draft.grade}
+                  onChange={(e) =>
+                    setDraft({ ...draft, grade: e.target.value })
+                  }
+                >
+                  {(draft.method === GRADE_METHOD
+                    ? GRADE_OPTIONS
+                    : PASS_OPTIONS
+                  ).map((g) => (
+                    <option key={g}>{g}</option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 onClick={addRetake}
@@ -350,7 +395,7 @@ export function GradeImport({ onApply }: Props) {
               {retakes.map((r, i) => (
                 <li key={`${r.year}-${r.name}-${i}`}>
                   {r.year}년 {r.termLabel} · {r.name} · {r.credits}학점 ·{' '}
-                  {r.method} {r.method === GRADE_METHOD && r.grade}{' '}
+                  {r.method} {r.grade}{' '}
                   <button
                     type="button"
                     className="underline"
@@ -367,10 +412,16 @@ export function GradeImport({ onApply }: Props) {
         )}
       </fieldset>
 
+      {blocker && (
+        <p role="status" className="text-sm text-amber-800">
+          {blocker}
+        </p>
+      )}
       <div className="flex gap-2">
         <button
           type="button"
           className={buttonClass}
+          disabled={blocker !== undefined}
           onClick={() => {
             onApply(
               buildTermGrades(rows, missing, leaves),

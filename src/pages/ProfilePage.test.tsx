@@ -1,12 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { USER } from '../test/auth-fixtures';
 import { loggedInHandlers } from '../test/auth-fixtures';
 import { apiError, json, mockApi } from '../test/mock-api';
 import { renderRoute } from '../test/render-route';
 import {
   makeFakeTranscriptXlsx,
   SAMPLE_ROWS,
+  type FakeRow,
 } from '../test/transcript-fixtures';
 import { loadClientOnly } from '../profile/client-only';
 
@@ -102,7 +104,7 @@ describe('프로필', () => {
       const text = JSON.stringify(r.body ?? '') + r.path + r.query.toString();
       FORBIDDEN.forEach((k) => expect(text).not.toContain(k));
     });
-    expect(loadClientOnly()).toEqual({
+    expect(loadClientOnly(USER.id)).toEqual({
       income_bracket: 4,
       median_income_pct: 120,
       special_status: ['basic_livelihood'],
@@ -199,5 +201,139 @@ describe('프로필', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '학사정보포털 기이수성적 파일이 아닙니다',
     );
+  });
+
+  async function uploadRows(
+    user: ReturnType<typeof userEvent.setup>,
+    rows: FakeRow[],
+  ) {
+    const bytes = makeFakeTranscriptXlsx(rows);
+    await user.upload(
+      await screen.findByLabelText('기이수성적 엑셀 가져오기'),
+      new File([bytes as BlobPart], 'x.xlsx'),
+    );
+    await screen.findByRole('table', { name: '학기별 계산 결과' });
+  }
+  const applyButton = () =>
+    screen.getByRole('button', { name: '확인하고 프로필에 반영' });
+  const fake = (
+    term: string,
+    name: string,
+    grade: string,
+    point: number | '' = 4,
+  ): FakeRow => ({
+    year: 2024,
+    term,
+    name,
+    credits: 3,
+    method: 'GRADE',
+    grade,
+    point,
+  });
+
+  it('재수강 질문에 답하기 전에는 반영할 수 없고, "예"인데 과목이 없어도 반영할 수 없다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await uploadRows(user, SAMPLE_ROWS);
+    expect(applyButton()).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: '예' }));
+    expect(applyButton()).toBeDisabled();
+    expect(
+      screen.getByText("재수강한 과목을 추가하거나 '아니요'를 선택하세요"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: '아니요' }));
+    expect(applyButton()).toBeEnabled();
+  });
+
+  it('P/NP 재수강 원성적은 P·NP 중 고르고 기본값은 NP (NP는 취득학점에서 빠진다)', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await uploadRows(user, SAMPLE_ROWS);
+    await user.click(screen.getByRole('radio', { name: '예' }));
+    await user.selectOptions(screen.getByLabelText('평가방식'), 'P/NP');
+    const grade = screen.getByLabelText('그때 받은 등급');
+    expect(
+      within(grade)
+        .getAllByRole('option')
+        .map((o) => (o as HTMLOptionElement).value),
+    ).toEqual(['P', 'NP']);
+    expect(grade).toHaveValue('NP');
+    await user.type(screen.getByLabelText('원래 들은 년도'), '2025');
+    await user.type(screen.getByLabelText('과목명'), '실습');
+    await user.type(screen.getByLabelText('학점'), '3');
+    await user.click(screen.getByRole('button', { name: '과목 추가' }));
+    await user.click(applyButton());
+    // 정렬: 2024-1, 2024 여름, 2024-2(휴학 아님/미입력), 2025-1 → 2025-1 행 찾기
+    const label = screen.getByText('2025 1학기');
+    const tr = label.closest('tr')!;
+    expect(within(tr).getByLabelText(/학기 취득학점/)).toHaveValue('6');
+  });
+
+  it('처음 보는 학기 표기는 4가지 중에서 고르게 하고, 고를 때까지 반영할 수 없다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await uploadRows(user, [
+      fake('1학기', '가상A', 'A0'),
+      fake('특별학기', '가상B', 'B0', 3),
+    ]);
+    const select = screen.getByLabelText('특별학기 학기 구분');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['선택하세요', '1학기', '2학기', '여름계절', '겨울계절']);
+    await user.click(screen.getByRole('radio', { name: '아니요' }));
+    expect(applyButton()).toBeDisabled();
+    await user.selectOptions(select, 'regular1');
+    // 1학기와 합쳐져 한 행
+    const review = screen.getByRole('table', { name: '학기별 계산 결과' });
+    expect(within(review).getAllByText('2024년 1학기')).toHaveLength(1);
+    expect(review).toHaveTextContent('3.50');
+    expect(applyButton()).toBeEnabled();
+  });
+
+  it('프로필 표에서 계절 행은 "2024 여름계절"처럼 정규 행과 구분해 보여준다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await uploadRows(user, [
+      fake('1학기', '가상A', 'A0'),
+      fake('하계', '가상B', 'B0', 3),
+      fake('동계', '가상C', 'B0', 3),
+    ]);
+    await user.click(screen.getByRole('radio', { name: '아니요' }));
+    await user.click(applyButton());
+    expect(screen.getByText('2024 1학기')).toBeInTheDocument();
+    expect(screen.getByText('2024 여름계절')).toBeInTheDocument();
+    expect(screen.getByText('2024 겨울계절')).toBeInTheDocument();
+  });
+
+  it('등급도 평점도 없는 과목은 오류 목록에 보이고 계산에서 빠진다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await uploadRows(user, [
+      fake('1학기', '가상A', 'A0'),
+      fake('1학기', '빈성적과목', '', ''),
+    ]);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('빈성적과목');
+    expect(alert).toHaveTextContent('계산에서 제외');
+    const review = screen.getByRole('table', { name: '학기별 계산 결과' });
+    expect(review).toHaveTextContent('4.00');
+  });
+
+  it('파일 오류 뒤에 같은 파일을 다시 고를 수 있도록 입력값을 비운다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    const bytes = makeFakeTranscriptXlsx(SAMPLE_ROWS, ['가', '나']);
+    const input = await screen.findByLabelText('기이수성적 엑셀 가져오기');
+    await user.upload(input, new File([bytes as BlobPart], 'x.xlsx'));
+    await screen.findByRole('alert');
+    expect(input).toHaveValue('');
   });
 });

@@ -29,6 +29,8 @@ export const GRADE_OPTIONS = [
   'D0',
   'F',
 ];
+/** P/NP 과목의 결과 */
+export const PASS_OPTIONS = ['P', 'NP'];
 export const GRADE_METHOD = 'GRADE';
 export const PASS_METHOD = 'P/NP';
 
@@ -68,6 +70,17 @@ export function unknownTermLabels(courses: Course[]): string[] {
         .filter((l) => classifyTerm(l) === undefined),
     ),
   ];
+}
+
+/** 저장된 학기 표시 이름. 계절학기는 정규 행과 헷갈리지 않게 "2024 여름계절"처럼 쓴다. */
+export function termDisplayName(
+  year: number | string,
+  semester: number | string,
+  regular: boolean,
+): string {
+  const n = Number(semester);
+  if (regular) return `${year} ${n}학기`;
+  return `${year} ${n === 1 ? KIND_NAMES.summer : KIND_NAMES.winter}`;
 }
 
 /** 학기 종류 → 서버 학기 번호·정규 여부 */
