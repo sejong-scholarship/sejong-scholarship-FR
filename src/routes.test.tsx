@@ -1,11 +1,13 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { markSession } from './auth/session';
 import { storeTestAdminKey } from './test/admin-fixtures';
 import { apiError, json, mockApi } from './test/mock-api';
 import { renderRoute } from './test/render-route';
 
 describe('라우팅', () => {
   beforeEach(() => {
+    markSession();
     // 관리자 화면은 키 확인 뒤에 보이므로 키가 맞는 BE로 둔다.
     storeTestAdminKey();
     mockApi({

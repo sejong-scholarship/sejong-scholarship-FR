@@ -14,7 +14,9 @@ import {
   subButtonClass,
 } from '../components/Field';
 import { ErrorState, LoadingState } from '../components/status';
+import { termDisplayName } from '../profile/grades';
 import { DEPARTMENTS } from '../profile/departments';
+import { useAuth } from '../auth/AuthContext';
 import { loadClientOnly, saveClientOnly } from '../profile/client-only';
 import {
   toClientOnly,
@@ -23,7 +25,11 @@ import {
   type ProfileFormValues,
 } from '../profile/form';
 import { SIDO_LIST } from '../profile/regions';
-import { SPECIAL_STATUS_LABELS, type TermGrade } from '../profile/types';
+import {
+  SPECIAL_STATUS_LABELS,
+  type Profile,
+  type TermGrade,
+} from '../profile/types';
 import { GradeImport } from './profile/GradeImport';
 
 const ENROLLMENT_LABELS: Record<string, string> = {
@@ -90,7 +96,16 @@ function RegionFields({
   );
 }
 
-function ProfileForm({ initial }: { initial: ProfileFormValues }) {
+function ProfileForm({
+  initial,
+  server,
+  userId,
+}: {
+  initial: ProfileFormValues;
+  /** 서버에 저장돼 있는 원본 (폼에 없는 필드를 보존하려고 병합에 쓴다) */
+  server: Profile | null;
+  userId: string;
+}) {
   const queryClient = useQueryClient();
   const form = useForm<ProfileFormValues>({ defaultValues: initial });
   const { register, handleSubmit, control, formState } = form;
@@ -110,9 +125,9 @@ function ProfileForm({ initial }: { initial: ProfileFormValues }) {
   const onSubmit = handleSubmit(async (values) => {
     setNotice(undefined);
     // 브라우저 전용 값은 서버 요청과 따로, 이 브라우저에만 저장한다.
-    setStorageBlocked(!saveClientOnly(toClientOnly(values)));
+    setStorageBlocked(!saveClientOnly(userId, toClientOnly(values)));
     try {
-      await mutation.mutateAsync(toProfilePayload(values));
+      await mutation.mutateAsync(toProfilePayload(values, server));
       setNotice('프로필을 저장했습니다.');
     } catch (err) {
       setNotice(
@@ -294,6 +309,7 @@ function ProfileForm({ initial }: { initial: ProfileFormValues }) {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
+                    <th>구분</th>
                     <th>년도</th>
                     <th>학기</th>
                     <th>상태</th>
@@ -310,6 +326,13 @@ function ProfileForm({ initial }: { initial: ProfileFormValues }) {
                     const e = errors.terms?.[i];
                     return (
                       <tr key={f.id} className="border-b align-top">
+                        <td className="whitespace-nowrap pr-2">
+                          {termDisplayName(
+                            watchedTerms[i]?.year ?? f.year,
+                            watchedTerms[i]?.semester ?? f.semester,
+                            watchedTerms[i]?.regular ?? f.regular,
+                          )}
+                        </td>
                         <td>
                           <input
                             aria-label={`${i + 1}번째 학기 년도`}
@@ -630,7 +653,9 @@ function ProfileForm({ initial }: { initial: ProfileFormValues }) {
 // PRD-004 프로필 입력. 소득분위·특수자격은 브라우저에만 저장하고 서버로 보내지 않는다.
 export function ProfilePage() {
   const query = useQuery({ queryKey: profileKey, queryFn: fetchProfile });
-  const [clientOnly] = useState(loadClientOnly);
+  const { user } = useAuth();
+  const userId = user?.id ?? '';
+  const [clientOnly] = useState(() => loadClientOnly(userId));
   return (
     <section>
       <h1 className="mb-4 text-xl font-bold">프로필</h1>
@@ -642,7 +667,11 @@ export function ProfilePage() {
         />
       )}
       {query.isSuccess && (
-        <ProfileForm initial={toFormValues(query.data, clientOnly)} />
+        <ProfileForm
+          initial={toFormValues(query.data, clientOnly)}
+          server={query.data}
+          userId={userId}
+        />
       )}
     </section>
   );

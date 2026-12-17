@@ -1,6 +1,6 @@
 import type { components } from './schema';
 import { apiRequest, refreshAccessToken } from './client';
-import { setAccessToken } from '../auth/session';
+import { endSession, hasSessionFlag, startSession } from '../auth/session';
 
 // 학생 인증 API (docs tech/api/auth.md, AUTH-1~6 · ME-1)
 
@@ -32,14 +32,14 @@ export async function login(email: string, password: string): Promise<void> {
     '/auth/login',
     { body: { email, password } },
   );
-  setAccessToken(res.accessToken);
+  startSession(res.accessToken);
 }
 
 export async function logout(): Promise<void> {
   try {
     await apiRequest<void>('POST', '/auth/logout');
   } finally {
-    setAccessToken(null);
+    endSession();
   }
 }
 
@@ -49,6 +49,8 @@ export function fetchMe(): Promise<Me> {
 
 /** 앱 시작 때 조용히 로그인 복원. 실패하면 null. */
 export async function restoreSession(): Promise<Me | null> {
+  // 로그인한 적이 없는 브라우저는 refresh를 부르지 않는다
+  if (!hasSessionFlag()) return null;
   const token = await refreshAccessToken();
   if (!token) return null;
   try {

@@ -1,5 +1,8 @@
 import {
+  clearSessionFlag,
   getAccessToken,
+  getSessionGeneration,
+  markSession,
   notifyAuthLost,
   setAccessToken,
 } from '../auth/session';
@@ -56,7 +59,8 @@ type RequestOptions = {
   signal?: AbortSignal;
 };
 
-let refreshing: Promise<string | null> | null = null;
+let refreshing: { promise: Promise<string | null>; generation: number } | null =
+  null;
 
 /** 다른 탭이 먼저 refresh를 교체했을 때(401 REFRESH_INVALID) 다시 시도하기 전 대기 */
 export const REFRESH_RETRY_DELAY_MS = 400;
@@ -86,20 +90,28 @@ async function callRefresh(): Promise<{
  * 끝내 실패하면 null (토큰은 비운다).
  */
 export function refreshAccessToken(): Promise<string | null> {
-  refreshing ??= (async () => {
+  const gen = getSessionGeneration();
+  // 로그아웃·로그인으로 세대가 바뀌었으면 이전 세대의 진행 중 요청을 재사용하지 않는다
+  if (refreshing && refreshing.generation === gen) return refreshing.promise;
+  const promise: Promise<string | null> = (async () => {
     try {
       let result = await callRefresh();
       if (!result.token && result.invalid) {
         await new Promise((r) => setTimeout(r, REFRESH_RETRY_DELAY_MS));
         result = await callRefresh();
       }
+      // 기다리는 사이 로그아웃·인증 상실이 있었으면 결과를 버린다
+      if (gen !== getSessionGeneration()) return null;
       setAccessToken(result.token);
+      if (result.token) markSession();
+      else if (result.invalid) clearSessionFlag();
       return result.token;
     } finally {
-      refreshing = null;
+      if (refreshing?.generation === gen) refreshing = null;
     }
   })();
-  return refreshing;
+  refreshing = { promise, generation: gen };
+  return promise;
 }
 
 function send(

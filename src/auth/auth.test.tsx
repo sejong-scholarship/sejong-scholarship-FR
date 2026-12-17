@@ -5,7 +5,7 @@ import { apiRequest, REFRESH_RETRY_DELAY_MS } from '../api/client';
 import { apiError, json, mockApi } from '../test/mock-api';
 import { renderRoute } from '../test/render-route';
 import { USER } from '../test/auth-fixtures';
-import { getAccessToken } from './session';
+import { getAccessToken, markSession } from './session';
 
 const noRefresh = {
   'POST /auth/refresh': () => apiError(401, 'REFRESH_INVALID', 'x'),
@@ -182,6 +182,7 @@ describe('로그인', () => {
   });
 
   it('앱 시작 시 refresh로 로그인을 복원하고 로그아웃하면 풀린다', async () => {
+    markSession();
     const { requests } = mockApi({
       'POST /auth/refresh': () =>
         json(200, { accessToken: 'tok-r', expiresIn: 900 }),
@@ -274,6 +275,7 @@ describe('401 → refresh → 재요청', () => {
   it('재시도해도 실패하면 로그인 풀림 처리한다 (refresh는 정확히 두 번)', async () => {
     let refreshed = 0;
     let broken = false;
+    markSession();
     mockApi({
       'POST /auth/refresh': () => {
         if (!broken) return json(200, { accessToken: 'tok-1', expiresIn: 900 });

@@ -3,11 +3,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import * as authApi from '../api/auth';
 import { AuthContext, type AuthState } from './AuthContext';
+import { clearClientOnly } from '../profile/client-only';
 import { onAuthLost } from './session';
 
 /** 앱 시작 때 조용히 refresh를 시도하고, 이후 로그인 상태를 들고 있는다. */
@@ -17,6 +19,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     status: 'loading',
     user: null,
   });
+
+  // 로그아웃·인증 상실 때 지울 사용자 키를 알기 위해 최신 사용자 id를 들고 있는다
+  const userIdRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    userIdRef.current = state.user?.id;
+  }, [state.user]);
+  const forgetUser = useCallback(() => {
+    if (userIdRef.current) clearClientOnly(userIdRef.current);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,10 +48,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onAuthLost(() => {
+        forgetUser();
         queryClient.removeQueries({ queryKey: ['me'] });
         setState({ status: 'anonymous', user: null });
       }),
-    [queryClient],
+    [queryClient, forgetUser],
   );
 
   const login = useCallback(async (email: string, password: string) => {
@@ -53,10 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout();
     } finally {
+      forgetUser();
       queryClient.removeQueries({ queryKey: ['me'] });
       setState({ status: 'anonymous', user: null });
     }
-  }, [queryClient]);
+  }, [queryClient, forgetUser]);
 
   const value = useMemo(
     () => ({ ...state, login, logout }),
