@@ -107,6 +107,43 @@ describe('메일 인증', () => {
   });
 });
 
+describe('메일 인증 결과 캐시', () => {
+  it('네트워크 실패는 캐시하지 않아 다시 열면 재시도한다', async () => {
+    let calls = 0;
+    mockApi({
+      ...noRefresh,
+      'POST /auth/verify-email': () => {
+        calls += 1;
+        if (calls === 1) throw new TypeError('network down');
+        return json(204);
+      },
+    });
+    const first = renderRoute('/verify-email?token=net-fail');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    first.unmount();
+    renderRoute('/verify-email?token=net-fail');
+    expect(await screen.findByText(/인증이 완료/)).toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+
+  it('확정 실패(400)는 캐시해 같은 토큰을 다시 보내지 않는다', async () => {
+    let calls = 0;
+    mockApi({
+      ...noRefresh,
+      'POST /auth/verify-email': () => {
+        calls += 1;
+        return apiError(400, 'TOKEN_INVALID', 'x');
+      },
+    });
+    const first = renderRoute('/verify-email?token=bad-400');
+    expect(await screen.findByRole('alert')).toHaveTextContent('만료');
+    first.unmount();
+    renderRoute('/verify-email?token=bad-400');
+    expect(await screen.findByRole('alert')).toHaveTextContent('만료');
+    expect(calls).toBe(1);
+  });
+});
+
 describe('로그인', () => {
   it('미인증(403)이면 재발송 버튼을 보여준다', async () => {
     const { requests } = mockApi({

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { ApiError } from '../../api/client';
 import { authErrorMessage, verifyEmail } from '../../api/auth';
 import { LoadingState } from '../../components/status';
 
 // 토큰은 한 번만 쓸 수 있어서 StrictMode의 이중 실행에도 요청은 한 번만 보낸다.
+// 결과는 성공과 확정 실패(400)만 캐시하고, 네트워크·서버 오류는 다시 열면 재시도한다.
 const attempts = new Map<string, Promise<void>>();
 
 type State =
@@ -23,8 +25,13 @@ export function VerifyEmailPage() {
     let cancelled = false;
     let attempt = attempts.get(token);
     if (!attempt) {
-      attempt = verifyEmail(token);
-      attempts.set(token, attempt);
+      const request = verifyEmail(token);
+      attempt = request;
+      attempts.set(token, request);
+      request.catch((err: unknown) => {
+        const settled = err instanceof ApiError && err.status === 400;
+        if (!settled && attempts.get(token) === request) attempts.delete(token);
+      });
     }
     attempt.then(
       () => !cancelled && setState({ kind: 'ok' }),
