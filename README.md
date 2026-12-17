@@ -32,6 +32,18 @@ React 19 · Vite 8 · TypeScript 6 (strict) · Tailwind CSS 4 · React Router 8 
 
 macOS · Linux도 같다 (`nvm use` 후 `npm ci`, `npm run dev`).
 
+### 정답셋 라벨링 도구 (선택, 관리자 → "정답셋 라벨링")
+
+pipeline 레포의 라벨링 도구를 관리자 페이지(`/admin/labeling`)가 iframe으로 띄운다. 도구는 **따로 켠다** (dev 서버가 `/labeling-tool` → `http://127.0.0.1:8765`로 프록시, 주소는 `.env`의 `LABELER_PROXY_TARGET`). 실행 순서: ① BE(`npm run start:dev`, 관리자 키 확인용) ② 도구 ③ FR.
+```powershell
+# 터미널 A — pipeline 레포 (맥·Linux는 경로 구분자만 /)
+cd ~\dev\sejong-scholarship\sejong-scholarship-pipeline
+uv run python -m sejong_pipeline.label serve --mode pilot --no-browser   # 시범. 본 라벨링은 --mode 없이
+# 터미널 B — 이 레포
+npm run dev      # http://localhost:5173/admin/labeling (관리자 키 입력 후)
+```
+도구가 꺼져 있으면 화면에 켜는 명령과 시범·본 라벨링 차이가 안내된다.
+
 ## 명령
 
 | 할 일 | 명령 |
@@ -61,7 +73,7 @@ scripts/        node 스크립트 (OS 무관)
 | `/signup` · `/login` · `/verify-email?token=` | 가입 · 로그인 · 메일 인증 |
 | `/profile` | 프로필 (로그인 필요, 성적 엑셀 가져오기 포함) |
 | `/calendar` | 마감 캘린더 |
-| `/admin` | 관리자 (`/admin/scholarships/new` 공고 수동 등록, `/admin/review` 검수 목록, `/admin/review/:id` 검수 상세) |
+| `/admin` | 관리자 (`/admin/scholarships/new` 공고 수동 등록, `/admin/review` 검수 목록, `/admin/review/:id` 검수 상세, `/admin/labeling` 정답셋 라벨링) |
 | 그 외 | 404 |
 
 ## 브랜치

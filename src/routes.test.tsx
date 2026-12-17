@@ -53,6 +53,7 @@ describe('라우팅', () => {
     ['/admin/collection', '수집 실행'],
     ['/admin/scholarships/new', '공고 수동 등록'],
     ['/admin/review', '검수 목록'],
+    ['/admin/labeling', '정답셋 라벨링'],
   ])('%s 경로는 "%s" 페이지를 렌더한다', async (path, title) => {
     renderRoute(path);
     expect(

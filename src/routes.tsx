@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { RouteError } from './components/RouteError';
 import { AdminCollectionPage } from './pages/admin/AdminCollectionPage';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
+import { AdminLabelingPage } from './pages/admin/AdminLabelingPage';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminNoticeDetailPage } from './pages/admin/AdminNoticeDetailPage';
 import { AdminReviewPage } from './pages/admin/AdminReviewPage';
@@ -53,6 +54,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <AdminHomePage /> },
           { path: 'collection', element: <AdminCollectionPage /> },
           { path: 'scholarships/new', element: <AdminScholarshipNewPage /> },
+          { path: 'labeling', element: <AdminLabelingPage /> },
           { path: 'review', element: <AdminReviewPage /> },
           { path: 'review/:id', element: <AdminNoticeDetailPage /> },
         ],

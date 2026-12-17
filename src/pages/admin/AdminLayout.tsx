@@ -88,6 +88,9 @@ export function AdminLayout() {
           <NavLink to="/admin/review" className={linkClass}>
             검수 목록
           </NavLink>
+          <NavLink to="/admin/labeling" className={linkClass}>
+            정답셋 라벨링
+          </NavLink>
         </nav>
         <button
           type="button"
