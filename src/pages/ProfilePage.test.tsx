@@ -117,6 +117,30 @@ describe('프로필', () => {
     });
   });
 
+  it('특수자격 "해당 없음"은 자격 선택과 배타적이고 브라우저에만 저장된다', async () => {
+    const { requests } = setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    const none = screen.getByLabelText('해당 없음');
+    await user.click(screen.getByLabelText('장애인'));
+    await user.click(none);
+    expect(screen.getByLabelText('장애인')).not.toBeChecked();
+    await user.click(screen.getByLabelText('다문화가정'));
+    expect(none).not.toBeChecked();
+    await user.click(none);
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(
+      await screen.findByText('프로필을 저장했습니다.'),
+    ).toBeInTheDocument();
+    expect(loadClientOnly(USER.id)).toMatchObject({
+      special_status_none: true,
+    });
+    expect(loadClientOnly(USER.id).special_status).toBeUndefined();
+    const put = requests.find((r) => r.method === 'PUT')!;
+    expect(JSON.stringify(put.body)).not.toContain('special');
+  });
+
   it('성적 엑셀을 올려 계산·휴학·재수강을 거쳐 반영하고 저장한다', async () => {
     const { requests } = setup();
     const user = userEvent.setup();

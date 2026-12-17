@@ -49,6 +49,8 @@ export type ClientOnly = {
   income_bracket?: number;
   median_income_pct?: number;
   special_status?: string[];
+  /** 특수자격에 해당하는 것이 없다고 학생이 직접 밝혔는지 (입력 안 함과 구분) */
+  special_status_none?: boolean;
 };
 
 export const SPECIAL_STATUS_LABELS: Record<string, string> = {
@@ -69,4 +71,5 @@ export const CLIENT_ONLY_KEYS = [
   'income_bracket',
   'median_income_pct',
   'special_status',
+  'special_status_none',
 ] as const;

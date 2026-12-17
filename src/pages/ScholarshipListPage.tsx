@@ -1,15 +1,39 @@
+import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   APPLY_ROUTE_LABELS,
   CATEGORY_LABELS,
   formatDate,
+  useAllScholarships,
+  type ScholarshipSummary,
   useScholarships,
   type ScholarshipFilters,
 } from '../api/scholarships';
 import { inputClass, subButtonClass } from '../components/Field';
+import { JudgmentBadge } from '../components/JudgmentBadge';
+import { useComposedJudgments } from '../matching/hooks';
+import type { ComposedJudgment, FinalResult } from '../matching/compose';
 import { EmptyState, ErrorState, LoadingState } from '../components/status';
 
-// PRD-005 공고 목록. 판정(지원 가능 등)은 3주차라 지금은 공고 정보만 보여준다.
+const PAGE_SIZE = 20;
+
+// 맞춤 판정 필터 (기본: 지원 가능 + 확인 필요)
+const JUDGMENT_FILTERS = {
+  default: {
+    label: '지원 가능 + 확인 필요',
+    pass: ['eligible', 'check_needed'],
+  },
+  eligible: { label: '지원 가능', pass: ['eligible'] },
+  check_needed: { label: '확인 필요', pass: ['check_needed'] },
+  ineligible: { label: '지원 불가', pass: ['ineligible'] },
+  all: { label: '전체', pass: ['eligible', 'check_needed', 'ineligible'] },
+} as const satisfies Record<string, { label: string; pass: FinalResult[] }>;
+type JudgmentFilter = keyof typeof JUDGMENT_FILTERS;
+
+const isJudgmentFilter = (v: string | null): v is JudgmentFilter =>
+  v !== null && Object.hasOwn(JUDGMENT_FILTERS, v);
+
+// PRD-005 공고 목록 + 맞춤 판정 배지·필터
 export function ScholarshipListPage() {
   const [params, setParams] = useSearchParams();
   const filters: ScholarshipFilters = {
@@ -19,7 +43,35 @@ export function ScholarshipListPage() {
     sort: params.get('sort') === 'recent' ? 'recent' : 'deadline',
     page: Math.max(1, Number(params.get('page')) || 1),
   };
-  const query = useScholarships(filters);
+  const judgments = useComposedJudgments();
+  const judgmentParam = params.get('judgment');
+  const judgmentFilter: JudgmentFilter = isJudgmentFilter(judgmentParam)
+    ? judgmentParam
+    : 'default';
+  const personalized = judgments.status === 'ready';
+
+  // 판정이 있으면 공고 전체를 받아 판정 필터·페이지 나눔을 브라우저에서 한다.
+  const withoutPage = {
+    category: filters.category,
+    applyRoute: filters.applyRoute,
+    deadline: filters.deadline,
+    sort: filters.sort,
+  };
+  const pagedQuery = useScholarships(
+    filters,
+    judgments.status !== 'ready' && judgments.status !== 'loading',
+  );
+  const allQuery = useAllScholarships(withoutPage, personalized);
+  const query = personalized ? allQuery : pagedQuery;
+  const judgmentMap = judgments.status === 'ready' ? judgments.data : null;
+  const visible = useMemo(() => {
+    if (!allQuery.data || !judgmentMap) return null;
+    const pass: readonly FinalResult[] = JUDGMENT_FILTERS[judgmentFilter].pass;
+    return allQuery.data.filter((s) => {
+      const j = judgmentMap.get(s.id);
+      return !j || pass.includes(j.result);
+    });
+  }, [allQuery.data, judgmentMap, judgmentFilter]);
 
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -29,13 +81,72 @@ export function ScholarshipListPage() {
     setParams(next);
   };
 
-  const data = query.data;
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  const total = visible ? visible.length : (pagedQuery.data?.total ?? 0);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const items: ScholarshipSummary[] | undefined = visible
+    ? visible.slice((filters.page - 1) * PAGE_SIZE, filters.page * PAGE_SIZE)
+    : pagedQuery.data?.items;
+  const waiting =
+    judgments.status === 'loading' ||
+    (personalized ? allQuery.isPending : pagedQuery.isPending);
 
   return (
     <section>
       <h1 className="mb-4 text-xl font-bold">공고 목록</h1>
+      {(judgments.status === 'anonymous' ||
+        judgments.status === 'no-profile') && (
+        <p
+          role="note"
+          className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"
+        >
+          {judgments.status === 'anonymous' ? (
+            <>
+              <Link to="/login" className="underline">
+                로그인하고
+              </Link>
+              프로필을 입력하면 맞춤 판정을 볼 수 있습니다.
+            </>
+          ) : (
+            <>
+              <Link to="/profile" className="underline">
+                프로필을 입력
+              </Link>
+              하면 맞춤 판정(지원 가능 · 확인 필요 · 지원 불가)을 볼 수
+              있습니다.
+            </>
+          )}
+        </p>
+      )}
+      {judgments.status === 'error' && (
+        <p role="alert" className="mb-4 text-sm text-red-700">
+          맞춤 판정을 불러오지 못했습니다.{' '}
+          <button type="button" className="underline" onClick={judgments.retry}>
+            다시 시도
+          </button>
+        </p>
+      )}
       <div className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+        {personalized && (
+          <label>
+            맞춤 판정
+            <select
+              className={inputClass}
+              value={judgmentFilter}
+              onChange={(e) =>
+                set(
+                  'judgment',
+                  e.target.value === 'default' ? '' : e.target.value,
+                )
+              }
+            >
+              {Object.entries(JUDGMENT_FILTERS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           구분
           <select
@@ -89,30 +200,54 @@ export function ScholarshipListPage() {
         </label>
       </div>
 
-      {query.isPending && <LoadingState />}
+      {waiting && <LoadingState />}
       {query.isError && (
         <ErrorState
           message="공고를 불러오지 못했습니다."
           onRetry={() => void query.refetch()}
         />
       )}
-      {data && data.items.length === 0 && (
+      {items && items.length === 0 && !personalized && (
         <EmptyState
           title="아직 게시된 공고가 없습니다"
           description="조건을 바꾸거나 나중에 다시 확인해 주세요."
         />
       )}
-      {data && data.items.length > 0 && (
+      {items && items.length === 0 && personalized && (
+        <EmptyState
+          title={
+            judgmentFilter === 'default' || judgmentFilter === 'eligible'
+              ? '지원 가능한 공고가 없습니다'
+              : '조건에 맞는 공고가 없습니다'
+          }
+          description="확인 필요 공고에서 직접 확인할 조건을 살펴보거나 필터를 바꿔 보세요."
+          action={
+            judgmentFilter !== 'check_needed' && (
+              <button
+                type="button"
+                className={subButtonClass}
+                onClick={() => set('judgment', 'check_needed')}
+              >
+                확인 필요 공고 보기
+              </button>
+            )
+          }
+        />
+      )}
+      {items && items.length > 0 && (
         <>
           <ul className="space-y-2">
-            {data.items.map((s) => (
+            {items.map((s) => (
               <li key={s.id} className="rounded border border-gray-200 p-3">
-                <Link
-                  to={`/scholarships/${s.id}`}
-                  className="font-medium underline"
-                >
-                  {s.name}
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to={`/scholarships/${s.id}`}
+                    className="font-medium underline"
+                  >
+                    {s.name}
+                  </Link>
+                  <Badge j={judgmentMap?.get(s.id)} />
+                </div>
                 <p className="text-sm text-gray-600">
                   {s.organization ?? '기관 미상'}
                   {s.category && ` · ${CATEGORY_LABELS[s.category]}`}
@@ -135,7 +270,7 @@ export function ScholarshipListPage() {
               이전
             </button>
             <span>
-              {filters.page} / {pages} (총 {data.total}건)
+              {filters.page} / {pages} (총 {total}건)
             </span>
             <button
               type="button"
@@ -150,4 +285,9 @@ export function ScholarshipListPage() {
       )}
     </section>
   );
+}
+
+function Badge({ j }: { j: ComposedJudgment | undefined }) {
+  if (!j) return null;
+  return <JudgmentBadge result={j.result} closed={j.deadlinePassed} />;
 }

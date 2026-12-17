@@ -50,6 +50,7 @@ export type ProfileFormValues = {
   income_bracket: string;
   median_income_pct: string;
   special_status: string[];
+  special_status_none: boolean;
 };
 
 export const emptyForm = (): ProfileFormValues => ({
@@ -73,6 +74,7 @@ export const emptyForm = (): ProfileFormValues => ({
   income_bracket: '',
   median_income_pct: '',
   special_status: [],
+  special_status_none: false,
 });
 
 const num = (s: string): number | undefined => {
@@ -220,6 +222,7 @@ export function toFormValues(
   base.income_bracket = String(clientOnly.income_bracket ?? '');
   base.median_income_pct = String(clientOnly.median_income_pct ?? '');
   base.special_status = clientOnly.special_status ?? [];
+  base.special_status_none = clientOnly.special_status_none ?? false;
   if (!p) return base;
   const s = (n: number | undefined) => (n === undefined ? '' : String(n));
   return {
@@ -268,6 +271,8 @@ export function toClientOnly(v: ProfileFormValues): ClientOnly {
   if (bracket !== undefined) out.income_bracket = bracket;
   if (median !== undefined) out.median_income_pct = median;
   if (v.special_status.length) out.special_status = v.special_status;
+  // 자격을 고르면 "해당 없음"은 의미가 없으므로 저장하지 않는다
+  else if (v.special_status_none) out.special_status_none = true;
   return out;
 }
 

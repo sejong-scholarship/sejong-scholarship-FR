@@ -189,6 +189,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/judgments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * JDG-1 게시 공고 전체에 대한 내 맞춤 판정 (서버 저장 프로필 기준)
+         * @description 소득분위·특수자격은 서버가 모르므로 `client_side` 조건으로 남기고 `criteria`(기준값)를 함께 내린다. 중복수혜는 4주차.
+         */
+        get: operations["JudgmentsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/judgments/{scholarshipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** JDG-2 공고 하나에 대한 내 맞춤 판정 */
+        get: operations["JudgmentsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/session": {
         parameters: {
             query?: never;
@@ -482,6 +519,76 @@ export interface components {
             };
             bodyText: string;
             attachments: components["schemas"]["ScholarshipAttachmentDto"][];
+        };
+        EvidenceDto: {
+            /** @description 공고 원문의 정확한 부분 문자열 */
+            quote: string;
+            /** @description 출처 필드 (body · 첨부파일명 · CSV 컬럼명) */
+            source_field?: string;
+        };
+        ConditionJudgmentDto: {
+            /** @example conditions[3].any_of[0][1] */
+            path: string;
+            /**
+             * @description 조건 타입. OR 묶음 자체는 any_of
+             * @example gpa
+             */
+            type: string;
+            /** @enum {string} */
+            state: "met" | "unmet" | "unknown" | "client_side";
+            /**
+             * @description 학생용 한 줄 사유
+             * @example 직전학기(2026-1) 평점 3.2 < 기준 3.5
+             */
+            reason: string;
+            evidence: components["schemas"]["EvidenceDto"] | null;
+            /**
+             * @description client_side 조건의 기준값. income: {basis, max}, special_status: {any_of}. 브라우저가 이 값으로 최종 판정한다. (계약 추가 필드)
+             * @example {
+             *       "basis": "kosaf_bracket",
+             *       "max": 8
+             *     }
+             */
+            criteria?: {
+                [key: string]: unknown;
+            };
+        };
+        TextWithEvidenceDto: {
+            text: string;
+            evidence: components["schemas"]["EvidenceDto"] | null;
+        };
+        TrackJudgmentDto: {
+            /** @description tracks 배열 인덱스 */
+            track: number;
+            name?: string;
+            /** @enum {string} */
+            result: "eligible" | "check_needed" | "ineligible" | "needs_client";
+        };
+        JudgmentDto: {
+            /**
+             * Format: uuid
+             * @description notices.id
+             */
+            scholarshipId: string;
+            /**
+             * @description needs_client = client_side 조건이 남아 브라우저가 최종 판정
+             * @enum {string}
+             */
+            result: "eligible" | "check_needed" | "ineligible" | "needs_client";
+            conditions: components["schemas"]["ConditionJudgmentDto"][];
+            selfChecks: components["schemas"]["TextWithEvidenceDto"][];
+            unparsed: components["schemas"]["TextWithEvidenceDto"][];
+            /** @description track_selection = one_of 일 때만 */
+            byTrack?: components["schemas"]["TrackJudgmentDto"][];
+            deadlinePassed: boolean;
+        };
+        JudgmentListDto: {
+            /**
+             * Format: date-time
+             * @description 판정에 쓴 프로필의 마지막 저장 시각
+             */
+            profileUpdatedAt: string;
+            items: components["schemas"]["JudgmentDto"][];
         };
         CollectionOptionsDto: {
             /** @description 목록 페이지 수 */
@@ -1162,6 +1269,83 @@ export interface operations {
                 };
             };
             /** @description 게시되지 않았거나 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    JudgmentsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgmentListDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PROFILE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    JudgmentsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description notices.id */
+                scholarshipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgmentDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description PROFILE_NOT_FOUND · NOT_FOUND (게시되지 않았거나 없는 공고) */
             404: {
                 headers: {
                     [name: string]: unknown;
