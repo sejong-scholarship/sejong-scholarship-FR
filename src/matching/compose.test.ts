@@ -159,10 +159,64 @@ describe('any_of 항상 재합성', () => {
       'ineligible',
     );
   });
+  it('client_side 묶음 행이 재합성되면 묶음 전용 사유를 쓴다', () => {
+    const bundle = row({
+      path: 'conditions[0]',
+      type: 'any_of',
+      state: 'client_side',
+      reason: '서버',
+    });
+    const m0 = row({ path: 'conditions[0].any_of[0][0]', state: 'unknown' });
+    const r = run([bundle, m0], {});
+    expect(r.conditions[0]?.reason).toBe('묶음 안의 조건을 확인해야 합니다');
+  });
   it('서버의 check_needed(중복수혜 확인 등)를 더 좋게 바꾸지 않는다', () => {
     expect(run([row({})], {}, { result: 'check_needed' }).result).toBe(
       'check_needed',
     );
+  });
+});
+
+describe('duplicatePending', () => {
+  it('소득 조건이 충족돼 지원 가능이 돼도 duplicatePending이면 확인 필요로 낮추고 사유를 붙인다', () => {
+    const r = run(
+      [row({}), income(8)],
+      { income_bracket: 1 },
+      { duplicatePending: true },
+    );
+    expect(r.result).toBe('check_needed');
+    expect(r.resultReason).toBe('수혜 중인 장학금과의 중복수혜 여부 확인 필요');
+  });
+  it('duplicatePending이 아니면 지원 가능', () => {
+    const r = run(
+      [row({}), income(8)],
+      { income_bracket: 1 },
+      { duplicatePending: false },
+    );
+    expect(r.result).toBe('eligible');
+    expect(r.resultReason).toBeUndefined();
+  });
+  it('소득 불충족이면 duplicatePending이어도 지원 불가', () => {
+    expect(
+      run([income(8)], { income_bracket: 9 }, { duplicatePending: true })
+        .result,
+    ).toBe('ineligible');
+  });
+  it('유형별 결과에도 적용한다', () => {
+    const r = run(
+      [income(8)],
+      { income_bracket: 1 },
+      {
+        byTrack: [
+          { track: 0, result: 'needs_client', duplicatePending: true },
+          { track: 1, result: 'needs_client' },
+        ],
+      },
+    );
+    expect(r.byTrack?.map((t) => t.result)).toEqual([
+      'check_needed',
+      'eligible',
+    ]);
   });
 });
 

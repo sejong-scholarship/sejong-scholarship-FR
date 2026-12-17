@@ -20,6 +20,7 @@ import { useAuth } from '../auth/AuthContext';
 import { judgmentsKey } from '../api/judgments';
 import { loadClientOnly, saveClientOnly } from '../profile/client-only';
 import {
+  findDuplicateRegularTerm,
   toClientOnly,
   toFormValues,
   toProfilePayload,
@@ -129,6 +130,13 @@ function ProfileForm({
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(undefined);
+    const dup = findDuplicateRegularTerm(values.terms);
+    if (dup) {
+      setNotice(
+        `${dup.year}학년도 ${dup.semester}학기 정규학기가 중복되었습니다. 계절학기라면 "정규학기" 체크를 해제하세요.`,
+      );
+      return;
+    }
     // 브라우저 전용 값은 서버 요청과 따로, 이 브라우저에만 저장한다.
     setStorageBlocked(!saveClientOnly(userId, toClientOnly(values)));
     try {

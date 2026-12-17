@@ -117,6 +117,38 @@ describe('프로필', () => {
     });
   });
 
+  it('같은 학기의 정규학기가 둘이면 저장 전에 막는다', async () => {
+    const { requests } = setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    for (const n of [1, 2]) {
+      await user.click(screen.getByRole('button', { name: '학기 직접 추가' }));
+      await user.type(screen.getByLabelText(`${n}번째 학기 년도`), '2026');
+    }
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(
+      await screen.findByText(/2026학년도 1학기 정규학기가 중복/),
+    ).toBeInTheDocument();
+    expect(requests.some((r) => r.method === 'PUT')).toBe(false);
+  });
+
+  it('서버가 400으로 거절하면 메시지를 보여준다', async () => {
+    mockApi({
+      ...loggedInHandlers(),
+      'GET /me/profile': () => apiError(404, 'NOT_FOUND', '없음'),
+      'PUT /me/profile': () =>
+        apiError(400, 'VALIDATION_ERROR', '등록되지 않은 학과 코드입니다'),
+    });
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(
+      await screen.findByText(/등록되지 않은 학과 코드입니다/),
+    ).toBeInTheDocument();
+  });
+
   it('특수자격 "해당 없음"은 자격 선택과 배타적이고 브라우저에만 저장된다', async () => {
     const { requests } = setup();
     const user = userEvent.setup();

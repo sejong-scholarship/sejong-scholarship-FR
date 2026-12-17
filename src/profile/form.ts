@@ -284,3 +284,17 @@ export function assertNoClientOnly(payload: object): void {
       throw new Error(`브라우저 전용 값(${key})은 서버로 보낼 수 없습니다`);
   }
 }
+
+/** 같은 (학년도, 학기)의 정규학기 행이 둘 이상이면 그 학기를 돌려준다 (서버가 400으로 거절한다). */
+export function findDuplicateRegularTerm(
+  terms: readonly TermFormRow[],
+): { year: string; semester: string } | undefined {
+  const seen = new Set<string>();
+  for (const t of terms) {
+    if (!t.regular) continue;
+    const key = `${t.year.trim()}-${t.semester}`;
+    if (seen.has(key)) return { year: t.year.trim(), semester: t.semester };
+    seen.add(key);
+  }
+  return undefined;
+}

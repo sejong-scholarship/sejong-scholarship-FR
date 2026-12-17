@@ -98,6 +98,9 @@ export function JudgmentPanel({ judgment, found, onJump }: Props) {
             <li key={t.track} className="flex items-center gap-2">
               <span>{t.name ?? `유형 ${t.track + 1}`}</span>
               <JudgmentBadge result={t.result} />
+              {t.reason && (
+                <span className="text-xs text-gray-600">{t.reason}</span>
+              )}
             </li>
           ))}
         </ul>
