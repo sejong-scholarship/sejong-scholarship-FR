@@ -10,6 +10,7 @@ import {
   type ScholarshipFilters,
 } from '../api/scholarships';
 import { inputClass, subButtonClass } from '../components/Field';
+import { DUPLICATE_SHORT } from '../components/duplicate-view';
 import { JudgmentBadge } from '../components/JudgmentBadge';
 import { useComposedJudgments } from '../matching/hooks';
 import type { ComposedSummary, FinalResult } from '../matching/compose';
@@ -297,5 +298,29 @@ export function ScholarshipListPage() {
 
 function Badge({ j }: { j: ComposedSummary | undefined }) {
   if (!j) return null;
-  return <JudgmentBadge result={j.result} closed={j.deadlinePassed} />;
+  const dup = DUPLICATE_SHORT[j.duplicate.result];
+  const existing = j.duplicate.affectsExistingCount;
+  return (
+    <>
+      <JudgmentBadge result={j.result} closed={j.deadlinePassed} />
+      {dup && (
+        <span
+          className="inline-block rounded border border-yellow-400 px-2 py-0.5 text-xs text-yellow-900"
+          title="중복수혜 판정 (자세한 내용은 공고 상세)"
+        >
+          <span aria-hidden="true">▼ </span>
+          {dup}
+        </span>
+      )}
+      {existing > 0 && (
+        <span
+          className="inline-block rounded border border-orange-400 px-2 py-0.5 text-xs text-orange-900"
+          title="이 장학금을 받으면 이미 받는 장학금이 취소·감액될 수 있습니다"
+        >
+          <span aria-hidden="true">⚠ </span>
+          기존 장학금 영향 {existing}건
+        </span>
+      )}
+    </>
+  );
 }

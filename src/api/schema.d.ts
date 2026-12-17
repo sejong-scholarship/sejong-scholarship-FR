@@ -626,17 +626,23 @@ export interface components {
             type: string;
             /** @enum {string} */
             state: "met" | "unmet" | "unknown" | "client_side";
-            /** @description client_side 조건의 실효 기준값 */
+            /** @description client_side 조건의 실효 기준값 (그 외 조건의 기준값은 JDG-2) */
             criteria?: {
                 [key: string]: unknown;
             };
+        };
+        DuplicateSummaryDto: {
+            /** @enum {string} */
+            result: "ok" | "reduced" | "conflict" | "unknown";
+            /** @description 이미 받는 장학금 쪽 영향 개수 (목록은 개수만, 내용은 JDG-2) */
+            affectsExistingCount: number;
         };
         TrackSummaryDto: {
             track: number;
             name?: string;
             /** @enum {string} */
             result: "eligible" | "check_needed" | "ineligible" | "needs_client";
-            duplicatePending: boolean;
+            duplicate: components["schemas"]["DuplicateSummaryDto"];
         };
         JudgmentSummaryDto: {
             /**
@@ -654,8 +660,7 @@ export interface components {
             unparsedCount: number;
             /** @description track_selection = one_of 일 때만 */
             byTrack?: components["schemas"]["TrackSummaryDto"][];
-            /** @description 중복수혜 확인이 남음: 프로필에 수혜 이력이 있고 대표 결과 유형에 allowed 가 아닌 중복 규칙이 있다. 서버는 eligible 만 check_needed 로 낮추므로, 브라우저가 client_side 를 마저 판정해 최종 eligible 이 되면 duplicatePending 일 때 check_needed 로 낮춘다. */
-            duplicatePending: boolean;
+            duplicate: components["schemas"]["DuplicateSummaryDto"];
             deadlinePassed: boolean;
         };
         JudgmentListDto: {
@@ -693,7 +698,7 @@ export interface components {
             reason: string;
             evidence: components["schemas"]["EvidenceDto"] | null;
             /**
-             * @description client_side 조건의 기준값. income: {basis, max}, special_status: {any_of}. 서버가 최종학년·5년제 override 를 반영한 실효 기준값이며, 여부를 몰라 기준이 갈리면 client_side 가 아니라 unknown 이다. 브라우저가 이 값으로 최종 판정한다. (계약 추가 필드)
+             * @description 레코드 조건의 기준값 (evidence 제외, 최종학년·5년제 override 반영한 실효값). 예: gpa {term, min, scale}, income {basis, max}. client_side 조건은 브라우저가 이 값으로 최종 판정한다. 여부를 몰라 기준이 갈려 unknown 인 조건에는 없다.
              * @example {
              *       "basis": "kosaf_bracket",
              *       "max": 8
@@ -707,16 +712,53 @@ export interface components {
             text: string;
             evidence: components["schemas"]["EvidenceDto"] | null;
         };
+        DuplicateReasonDto: {
+            /**
+             * @description 규칙 타입 (규칙이 없으면 none)
+             * @example tuition_cap_difference
+             */
+            rule: string;
+            /** @enum {string} */
+            effect: "ok" | "reduced" | "conflict" | "unknown";
+            /** @description 학생용 한 줄 사유 */
+            text: string;
+            evidence: components["schemas"]["EvidenceDto"] | null;
+        };
+        AffectsExistingDto: {
+            receiptName: string;
+            /** Format: uuid */
+            scholarshipId: string;
+            /** @enum {string} */
+            effect: "canceled" | "reduced" | "unknown";
+            /** @description reduced 일 때 줄어든 예상 금액 (모르면 null) */
+            expectedAmountKrw?: number | null;
+            text: string;
+            evidence: components["schemas"]["EvidenceDto"] | null;
+        };
+        DuplicateDto: {
+            /**
+             * @description 지원하려는 공고 쪽 결과. conflict → 최종 ineligible, unknown → check_needed. reduced·affectsExisting 은 판정을 바꾸지 않고 경고로만 쓴다.
+             * @enum {string}
+             */
+            result: "ok" | "reduced" | "conflict" | "unknown";
+            /** @description reduced 일 때 예상 금액 (등록금을 모르면 null = 줄어들 수 있음) */
+            expectedAmountKrw?: number | null;
+            /** @description reduced 일 때 원래 금액 */
+            originalAmountKrw?: number | null;
+            /** @description 이 공고의 규칙별 근거 */
+            reasons: components["schemas"]["DuplicateReasonDto"][];
+            /** @description 이미 받는 장학금(서비스 공고) 쪽 영향 */
+            affectsExisting: components["schemas"]["AffectsExistingDto"][];
+        };
         TrackJudgmentDto: {
             /** @description tracks 배열 인덱스 */
             track: number;
             name?: string;
             /** @enum {string} */
             result: "eligible" | "check_needed" | "ineligible" | "needs_client";
-            /** @description 이 유형의 result 를 낮춘 사유 (중복수혜 확인 필요) */
+            /** @description 중복수혜(conflict·unknown)가 이 유형의 result 를 정한 경우의 사유 */
             reason?: string;
-            /** @description 수혜 이력이 있고 이 유형에 allowed 가 아닌 중복 규칙이 있음 */
-            duplicatePending: boolean;
+            duplicate: components["schemas"]["DuplicateDto"];
         };
         JudgmentDto: {
             /**
@@ -734,13 +776,8 @@ export interface components {
             unparsed: components["schemas"]["TextWithEvidenceDto"][];
             /** @description track_selection = one_of 일 때만 */
             byTrack?: components["schemas"]["TrackJudgmentDto"][];
-            /**
-             * @description result 를 조건 판정보다 낮춘 사유 (중복수혜 판정 전 보호: 수혜 내역이 있고 allowed 가 아닌 중복 규칙이 있으면 eligible → check_needed). 없으면 조건 판정 그대로. (계약 추가 필드)
-             * @example 수혜 중인 장학금과의 중복수혜 여부 확인 필요
-             */
-            resultReason?: string;
-            /** @description 중복수혜 확인이 남음: 프로필에 수혜 이력이 있고 대표 결과 유형에 allowed 가 아닌 중복 규칙이 있다. 서버는 eligible 만 check_needed 로 낮추므로, 브라우저가 client_side 를 마저 판정해 최종 eligible 이 되면 duplicatePending 일 때 check_needed 로 낮춘다. */
-            duplicatePending: boolean;
+            /** @description 대표 유형의 중복수혜 판정 (one_of 는 가장 좋은 결과의 유형) */
+            duplicate: components["schemas"]["DuplicateDto"];
             deadlinePassed: boolean;
         };
         CollectionOptionsDto: {

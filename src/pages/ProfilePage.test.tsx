@@ -399,3 +399,126 @@ describe('프로필', () => {
     expect(input).toHaveValue('');
   });
 });
+
+describe('수혜 이력: 서비스 공고에서 선택', () => {
+  const SID = '00000000-0000-4000-8000-000000000501';
+  const SID2 = '00000000-0000-4000-8000-000000000502';
+  const summary = (id: string, name: string) => ({
+    id,
+    name,
+    organization: '세종대',
+    category: 'internal',
+    applyRoute: 'school',
+    deadline: null,
+    amountSummary: null,
+    url: null,
+    postedAt: null,
+  });
+  const record = {
+    target_term: { year: 2026, semester: 2 },
+    tracks: [
+      {
+        name: '등록금 지원',
+        amount: { kind: 'tuition_full' },
+        nature: 'tuition',
+        duplicate_rules: [],
+      },
+      {
+        name: '학업장려금',
+        amount: { kind: 'fixed_krw', value: 1000000 },
+        nature: 'living',
+        duplicate_rules: [],
+      },
+    ],
+  };
+
+  function setupPicker() {
+    let saved: { receipts?: unknown[] } | undefined;
+    const api = mockApi({
+      ...loggedInHandlers(),
+      'GET /me/profile': () => apiError(404, 'NOT_FOUND', '없음'),
+      'PUT /me/profile': (req) => {
+        saved = req.body as { receipts?: unknown[] };
+        return json(200, req.body);
+      },
+      'GET /scholarships': () =>
+        json(200, {
+          items: [
+            summary(SID, '2026-2 성적향상장학금'),
+            summary(SID2, '이공계 일시지원'),
+          ],
+          total: 2,
+          page: 1,
+          limit: 100,
+        }),
+      'GET /scholarships/:id': (req) =>
+        json(200, {
+          ...summary(req.params.id ?? '', '2026-2 성적향상장학금'),
+          record,
+          bodyText: '',
+          attachments: [],
+        }),
+    });
+    return { ...api, saved: () => saved };
+  }
+
+  it('같은 학기 안내를 보여준다', async () => {
+    setupPicker();
+    renderRoute('/profile');
+    expect(
+      await screen.findByText(/같은 학기 수혜만 중복수혜 계산에 쓰입니다/),
+    ).toBeInTheDocument();
+  });
+
+  it('제목 검색 → 선택 → 유형·성격·금액 미리 채움 → 저장 본문에 scholarship_id', async () => {
+    const { saved } = setupPicker();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await user.click(
+      screen.getByRole('button', { name: '서비스 공고에서 선택' }),
+    );
+    await user.type(await screen.findByLabelText('공고 제목 검색'), '성적');
+    expect(
+      await screen.findByRole('button', { name: '2026-2 성적향상장학금 선택' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '이공계 일시지원 선택' }),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: '2026-2 성적향상장학금 선택' }),
+    );
+    // 유형이 여럿이면 학생이 고른다. 첫 유형(등록금성, 금액 없음)
+    const track = await screen.findByLabelText('받은 유형');
+    expect(screen.getByLabelText('수혜 성격')).toHaveValue('tuition');
+    expect(screen.getByLabelText('수혜 금액(원)')).toHaveValue('');
+    expect(screen.getByLabelText('수혜 년도')).toHaveValue('2026');
+    expect(screen.getByLabelText('수혜 학기')).toHaveValue('2');
+    await user.selectOptions(track, '1');
+    expect(screen.getByLabelText('수혜 성격')).toHaveValue('living');
+    expect(screen.getByLabelText('수혜 금액(원)')).toHaveValue('1000000');
+    await user.click(screen.getByRole('button', { name: '수혜 이력에 추가' }));
+    expect(screen.getByText('서비스 공고와 연결됨')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await screen.findByText('프로필을 저장했습니다.');
+    expect(saved()?.receipts).toEqual([
+      {
+        name: '2026-2 성적향상장학금',
+        scholarship_id: SID,
+        term: { year: 2026, semester: 2 },
+        nature: 'living',
+        amount_krw: 1000000,
+      },
+    ]);
+  });
+
+  it('직접 입력도 그대로 쓸 수 있다', async () => {
+    setupPicker();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await user.click(screen.getByRole('button', { name: '수혜 이력 추가' }));
+    expect(screen.getByLabelText('장학금 이름')).toBeInTheDocument();
+    expect(screen.queryByText('서비스 공고와 연결됨')).toBeNull();
+  });
+});

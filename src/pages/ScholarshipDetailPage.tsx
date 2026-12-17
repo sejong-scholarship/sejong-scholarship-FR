@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router';
 import {
@@ -7,6 +8,7 @@ import {
   useScholarship,
 } from '../api/scholarships';
 import { ApiError } from '../api/client';
+import { fetchProfile, profileKey } from '../api/profile';
 import { JudgmentPanel } from '../components/JudgmentPanel';
 import { SafeLink } from '../components/SafeLink';
 import { useComposedJudgment } from '../matching/hooks';
@@ -19,6 +21,14 @@ export function ScholarshipDetailPage() {
   const query = useScholarship(id);
   const judgment = useComposedJudgment(id);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const judgmentReady = judgment.status === 'ready';
+  // 중복수혜 카드가 수혜 이력 입력을 안내할지 정하려고 프로필을 읽는다 (판정 후에만, 캐시 공유)
+  const profile = useQuery({
+    queryKey: profileKey,
+    queryFn: fetchProfile,
+    enabled: judgmentReady,
+  });
+  const hasReceipts = (profile.data?.receipts.length ?? 0) > 0;
 
   const bodyText = query.data?.bodyText ?? '';
   const judged = judgment.status === 'ready' ? judgment.data : null;
@@ -33,6 +43,13 @@ export function ScholarshipDetailPage() {
     judged.conditions.forEach((c, i) => add(`c${i}`, c.evidence?.quote));
     judged.unparsed.forEach((u, i) => add(`u${i}`, u.evidence?.quote));
     judged.selfChecks.forEach((u, i) => add(`s${i}`, u.evidence?.quote));
+    // 중복수혜 규칙 근거 (대표 유형 d{i}, 유형별 t{n}d{i})
+    judged.duplicate.reasons.forEach((r, i) => add(`d${i}`, r.evidence?.quote));
+    judged.byTrack?.forEach((t) =>
+      t.duplicate.reasons.forEach((r, i) =>
+        add(`t${t.track}d${i}`, r.evidence?.quote),
+      ),
+    );
     return out;
   }, [judged, bodyText]);
   const found = useMemo(() => new Set(marks.map((m) => m.id)), [marks]);
@@ -128,7 +145,12 @@ export function ScholarshipDetailPage() {
             </ul>
           </div>
         )}
-        <JudgmentSection judgment={judgment} found={found} onJump={jump} />
+        <JudgmentSection
+          judgment={judgment}
+          found={found}
+          onJump={jump}
+          hasReceipts={hasReceipts}
+        />
       </article>
     );
   }
@@ -145,9 +167,15 @@ type SectionProps = {
   judgment: ReturnType<typeof useComposedJudgment>;
   found: ReadonlySet<string>;
   onJump: (evId: string) => void;
+  hasReceipts: boolean;
 };
 
-function JudgmentSection({ judgment, found, onJump }: SectionProps) {
+function JudgmentSection({
+  judgment,
+  found,
+  onJump,
+  hasReceipts,
+}: SectionProps) {
   let content;
   if (judgment.status === 'loading')
     content = <LoadingState label="판정 계산 중…" />;
@@ -187,7 +215,12 @@ function JudgmentSection({ judgment, found, onJump }: SectionProps) {
     );
   else if (judgment.status === 'ready')
     content = (
-      <JudgmentPanel judgment={judgment.data} found={found} onJump={onJump} />
+      <JudgmentPanel
+        judgment={judgment.data}
+        found={found}
+        onJump={onJump}
+        hasReceipts={hasReceipts}
+      />
     );
   return (
     <section aria-label="맞춤 판정">
