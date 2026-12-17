@@ -18,8 +18,6 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: apiTarget,
           changeOrigin: true,
-          // BE refresh 쿠키는 Path=/auth인데 브라우저는 /api/auth/refresh를 부르므로 경로를 맞춘다.
-          cookiePathRewrite: { '/auth': '/api/auth' },
           rewrite: (path) => path.replace(/^\/api/, ''),
         },
       },

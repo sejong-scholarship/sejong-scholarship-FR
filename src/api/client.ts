@@ -80,7 +80,7 @@ async function callRefresh(): Promise<{
 }
 
 /**
- * refresh 쿠키(sjs_refresh, Path=/auth)로 access token을 새로 받는다.
+ * refresh 쿠키(sjs_refresh, Path=/api/auth)로 access token을 새로 받는다.
  * - 한 탭에서는 single-flight: 동시에 여러 번 불려도 요청은 하나, 나머지는 그 결과를 기다린다.
  * - 401(REFRESH_INVALID)이면 다른 탭이 먼저 교체했을 수 있으니 잠시 뒤 한 번만 다시 시도한다.
  * 끝내 실패하면 null (토큰은 비운다).
