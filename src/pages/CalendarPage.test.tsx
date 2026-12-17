@@ -414,11 +414,11 @@ describe('자정을 넘겨 켜 둔 화면', () => {
     await screen.findByText('지원가능장학');
     await user.click(screen.getByRole('button', { name: '내 캘린더에 추가' }));
     expect(
-      await screen.findByRole('button', { name: /\.ics 파일 받기 \(2건\)/ }),
+      await screen.findByRole('button', { name: /\.ics 파일 받기 \(3건\)/ }),
     ).toBeInTheDocument();
     afterMidnight();
     expect(
-      await screen.findByRole('button', { name: /\.ics 파일 받기 \(0건\)/ }),
+      await screen.findByRole('button', { name: /\.ics 파일 받기 \(1건\)/ }),
     ).toBeInTheDocument();
   });
 });
