@@ -537,6 +537,7 @@ export interface components {
             name?: string;
             /** @enum {string} */
             result: "eligible" | "check_needed" | "ineligible" | "needs_client";
+            duplicatePending: boolean;
         };
         JudgmentSummaryDto: {
             /**
@@ -554,6 +555,8 @@ export interface components {
             unparsedCount: number;
             /** @description track_selection = one_of 일 때만 */
             byTrack?: components["schemas"]["TrackSummaryDto"][];
+            /** @description 중복수혜 확인이 남음: 프로필에 수혜 이력이 있고 대표 결과 유형에 allowed 가 아닌 중복 규칙이 있다. 서버는 eligible 만 check_needed 로 낮추므로, 브라우저가 client_side 를 마저 판정해 최종 eligible 이 되면 duplicatePending 일 때 check_needed 로 낮춘다. */
+            duplicatePending: boolean;
             deadlinePassed: boolean;
         };
         JudgmentListDto: {
@@ -613,6 +616,8 @@ export interface components {
             result: "eligible" | "check_needed" | "ineligible" | "needs_client";
             /** @description 이 유형의 result 를 낮춘 사유 (중복수혜 확인 필요) */
             reason?: string;
+            /** @description 수혜 이력이 있고 이 유형에 allowed 가 아닌 중복 규칙이 있음 */
+            duplicatePending: boolean;
         };
         JudgmentDto: {
             /**
@@ -635,6 +640,8 @@ export interface components {
              * @example 수혜 중인 장학금과의 중복수혜 여부 확인 필요
              */
             resultReason?: string;
+            /** @description 중복수혜 확인이 남음: 프로필에 수혜 이력이 있고 대표 결과 유형에 allowed 가 아닌 중복 규칙이 있다. 서버는 eligible 만 check_needed 로 낮추므로, 브라우저가 client_side 를 마저 판정해 최종 eligible 이 되면 duplicatePending 일 때 check_needed 로 낮춘다. */
+            duplicatePending: boolean;
             deadlinePassed: boolean;
         };
         CollectionOptionsDto: {

@@ -12,6 +12,7 @@ const base = (over: Partial<Judgment>): Judgment => ({
   selfChecks: [],
   unparsed: [],
   deadlinePassed: false,
+  duplicatePending: false,
   ...over,
 });
 const row = (over: Partial<ConditionJudgment>): ConditionJudgment => ({
