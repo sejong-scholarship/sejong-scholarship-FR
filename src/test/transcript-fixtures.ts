@@ -10,7 +10,7 @@ export type FakeRow = {
   credits: number;
   method: string;
   grade: string;
-  point: number;
+  point: number | '';
 };
 
 export function makeFakeTranscriptRows(
@@ -55,7 +55,7 @@ const g = (
   name: string,
   credits: number,
   grade: string,
-  point: number,
+  point: number | '',
   method = 'GRADE',
 ): FakeRow => ({ year, term, name, credits, method, grade, point });
 

@@ -11,15 +11,18 @@ export type Course = {
   point: number;
 };
 
-export type TermKind = 'regular1' | 'regular2' | 'seasonal';
+/** 학기 분류: 정규 1·2학기, 여름·겨울 계절학기 */
+export type TermKind = 'regular1' | 'regular2' | 'summer' | 'winter';
 
 /** 학기별 계산 결과 (검토 표의 한 줄) */
 export type TermRow = {
+  /** `${year}:${kind}` — 표기 문자열이 아니라 분류 결과로 묶는다 */
   key: string;
   year: number;
+  /** 화면에 보일 이름 (1학기 · 2학기 · 여름계절 · 겨울계절) */
   termLabel: string;
   kind: TermKind;
-  /** 서버에 저장될 학기 번호. 계절학기는 정규 계산에서 제외되며 regular=false */
+  /** 서버에 저장될 학기 번호. 여름계절=1, 겨울계절=2이며 regular=false */
   semester: 1 | 2;
   regular: boolean;
   status: 'enrolled' | 'on_leave';

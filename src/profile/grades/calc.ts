@@ -34,27 +34,57 @@ export const PASS_METHOD = 'P/NP';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** 학기 표기 → 정규(1·2학기)/계절. `overrides`는 학생이 정규/계절을 직접 고른 표기. */
+export const KIND_NAMES: Record<TermKind, string> = {
+  regular1: '1학기',
+  regular2: '2학기',
+  summer: '여름계절',
+  winter: '겨울계절',
+};
+
+/**
+ * 학기 표기 → 분류. 학생이 고른 `overrides`가 먼저이고, 모르는 표기는 undefined.
+ * 여름·하계·summer → 여름계절(semester 1), 겨울·동계·winter → 겨울계절(semester 2).
+ */
 export function classifyTerm(
   label: string,
   overrides: Record<string, TermKind> = {},
-): TermKind {
+): TermKind | undefined {
   const trimmed = label.trim();
-  if (overrides[trimmed]) return overrides[trimmed];
+  const chosen = overrides[trimmed];
+  if (chosen) return chosen;
   if (trimmed === '1학기') return 'regular1';
   if (trimmed === '2학기') return 'regular2';
-  return 'seasonal';
+  if (/여름|하계|summer/i.test(trimmed)) return 'summer';
+  if (/겨울|동계|winter/i.test(trimmed)) return 'winter';
+  return undefined;
 }
 
-/** 처음 보는(1·2학기가 아닌) 학기 표기 목록 */
+/** 학생이 직접 골라야 하는(자동 분류되지 않는) 학기 표기 목록 */
 export function unknownTermLabels(courses: Course[]): string[] {
   return [
     ...new Set(
       courses
         .map((c) => c.termLabel.trim())
-        .filter((l) => l !== '1학기' && l !== '2학기'),
+        .filter((l) => classifyTerm(l) === undefined),
     ),
   ];
+}
+
+/** 학기 종류 → 서버 학기 번호·정규 여부 */
+export function kindToSemester(kind: TermKind): {
+  semester: 1 | 2;
+  regular: boolean;
+} {
+  switch (kind) {
+    case 'regular1':
+      return { semester: 1, regular: true };
+    case 'regular2':
+      return { semester: 2, regular: true };
+    case 'summer':
+      return { semester: 1, regular: false };
+    case 'winter':
+      return { semester: 2, regular: false };
+  }
 }
 
 export function retakeToCourse(r: RetakeEntry): Course {
@@ -70,14 +100,9 @@ export function retakeToCourse(r: RetakeEntry): Course {
   };
 }
 
-const termKey = (year: number, label: string) => `${year}:${label.trim()}`;
-
-const seasonalSemester = (label: string): 1 | 2 =>
-  /여름|summer/i.test(label) ? 1 : 2;
-
 type Group = {
   year: number;
-  label: string;
+  kind: TermKind;
   courses: Course[];
   manual: boolean;
 };
@@ -96,10 +121,13 @@ export function computeTerms(
 ): TermRow[] {
   const groups = new Map<string, Group>();
   const add = (c: Course, manual: boolean) => {
-    const key = termKey(c.year, c.termLabel);
+    const kind = classifyTerm(c.termLabel, labelKinds);
+    // 학생이 아직 고르지 않은 표기는 계산에 넣지 않는다 (고르면 들어온다)
+    if (!kind) return;
+    const key = `${c.year}:${kind}`;
     const g = groups.get(key) ?? {
       year: c.year,
-      label: c.termLabel.trim(),
+      kind,
       courses: [],
       manual: false,
     };
@@ -111,7 +139,7 @@ export function computeTerms(
   retakes.map(retakeToCourse).forEach((c) => add(c, true));
 
   const rows = [...groups.entries()].map(([key, g]): TermRow => {
-    const kind = classifyTerm(g.label, labelKinds);
+    const { kind } = g;
     const credits = g.courses
       .filter((c) => c.grade !== 'F' && c.grade !== 'NP')
       .reduce((s, c) => s + c.credits, 0);
@@ -127,15 +155,9 @@ export function computeTerms(
     return {
       key,
       year: g.year,
-      termLabel: g.label,
+      termLabel: KIND_NAMES[kind],
       kind,
-      semester:
-        kind === 'regular1'
-          ? 1
-          : kind === 'regular2'
-            ? 2
-            : seasonalSemester(g.label),
-      regular: kind !== 'seasonal',
+      ...kindToSemester(kind),
       status: 'enrolled',
       credits,
       gradedCredits,
