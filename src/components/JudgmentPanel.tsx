@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { ConditionJudgment, ComposedJudgment } from '../matching/compose';
 import { describeCondition } from '../matching/describe';
+import { EvidenceQuote } from './EvidenceQuote';
+import { DuplicateCard } from './DuplicateCard';
 import { JudgmentBadge } from './JudgmentBadge';
-
-type Evidence = { quote: string; source_field?: string } | null | undefined;
 
 const STATE_VIEW: Record<
   ConditionJudgment['state'],
@@ -16,46 +16,6 @@ const STATE_VIEW: Record<
 };
 
 const MEMBER = /^(.*)\.any_of\[(\d+)\]\[(\d+)\]$/;
-
-/** 근거 문장. 본문에서 찾았으면 눌러서 해당 위치로 이동한다. */
-function EvidenceQuote({
-  evidence,
-  evId,
-  found,
-  onJump,
-}: {
-  evidence: Evidence;
-  evId: string;
-  found: ReadonlySet<string>;
-  onJump: (evId: string) => void;
-}) {
-  if (!evidence) return <span className="text-gray-400">근거 없음</span>;
-  const quote = <q className="text-sm">{evidence.quote}</q>;
-  return (
-    <div>
-      {found.has(evId) ? (
-        <button
-          type="button"
-          className="text-left underline decoration-dotted"
-          title="본문에서 보기"
-          onClick={() => onJump(evId)}
-        >
-          {quote}
-        </button>
-      ) : (
-        quote
-      )}
-      {evidence.source_field && (
-        <span className="ml-1 text-xs text-gray-500">
-          ({evidence.source_field})
-        </span>
-      )}
-      {!found.has(evId) && (
-        <p className="text-xs text-gray-500">본문에서 위치를 찾지 못했습니다</p>
-      )}
-    </div>
-  );
-}
 
 function StateCell({ c }: { c: ConditionJudgment }) {
   const v = STATE_VIEW[c.state];
@@ -70,10 +30,12 @@ type Props = {
   judgment: ComposedJudgment;
   found: ReadonlySet<string>;
   onJump: (evId: string) => void;
+  /** 프로필에 수혜 이력이 있는지 (없으면 중복수혜 카드가 입력 안내를 보여준다) */
+  hasReceipts: boolean;
 };
 
 /** 조건별 판정 표 + 자가확인 체크리스트 + 직접 확인 필요 목록 */
-export function JudgmentPanel({ judgment, found, onJump }: Props) {
+export function JudgmentPanel({ judgment, found, onJump, hasReceipts }: Props) {
   const rows = judgment.conditions.map((c, i) => ({ c, evId: `c${i}` }));
   const [checked, setChecked] = useState<Record<number, boolean>>({});
 
@@ -88,10 +50,6 @@ export function JudgmentPanel({ judgment, found, onJump }: Props) {
         {judgment.deadlinePassed && <JudgmentBadge result={judgment.result} />}
       </div>
 
-      {judgment.resultReason && (
-        <p className="text-sm text-yellow-800">{judgment.resultReason}</p>
-      )}
-
       {judgment.byTrack && judgment.byTrack.length > 0 && (
         <ul className="text-sm">
           {judgment.byTrack.map((t) => (
@@ -105,6 +63,13 @@ export function JudgmentPanel({ judgment, found, onJump }: Props) {
           ))}
         </ul>
       )}
+
+      <DuplicateCard
+        judgment={judgment}
+        found={found}
+        onJump={onJump}
+        hasReceipts={hasReceipts}
+      />
 
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-sm">

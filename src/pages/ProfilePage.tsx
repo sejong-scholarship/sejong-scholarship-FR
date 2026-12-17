@@ -36,6 +36,8 @@ import {
   type TermGrade,
 } from '../profile/types';
 import { GradeImport } from './profile/GradeImport';
+import { ReceiptPicker } from './profile/ReceiptPicker';
+import { NATURE_LABELS } from '../profile/nature';
 
 const ENROLLMENT_LABELS: Record<string, string> = {
   enrolled: '재학',
@@ -43,13 +45,6 @@ const ENROLLMENT_LABELS: Record<string, string> = {
   graduating: '졸업 예정',
   exceeded_term: '수업연한 초과',
 };
-const NATURE_LABELS: Record<string, string> = {
-  tuition: '등록금성',
-  living: '생활비성',
-  mixed: '혼합',
-  unknown: '모름',
-};
-
 const numRule = (label: string, min: number, max: number, int = false) => ({
   validate: (v: string) => {
     if (v.trim() === '') return true;
@@ -511,8 +506,18 @@ function ProfileForm({
 
         <fieldset className="space-y-2">
           <legend className="font-semibold">수혜 이력</legend>
+          <p className="text-sm text-gray-600">
+            같은 학기 수혜만 중복수혜 계산에 쓰입니다. 서비스에 있는 공고는
+            "서비스 공고에서 선택"으로 고르면 그 공고의 규칙까지 함께
+            확인합니다.
+          </p>
           {receipts.fields.map((f, i) => (
             <div key={f.id} className="flex flex-wrap items-end gap-2 text-sm">
+              {f.scholarship_id && (
+                <span className="w-full text-xs text-blue-800">
+                  서비스 공고와 연결됨
+                </span>
+              )}
               <label>
                 장학금 이름
                 <input
@@ -583,6 +588,7 @@ function ProfileForm({
               )}
             </div>
           ))}
+          <ReceiptPicker onAdd={(row) => receipts.append(row)} />
           <button
             type="button"
             className={subButtonClass}

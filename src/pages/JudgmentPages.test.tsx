@@ -34,6 +34,7 @@ const j = (id: string, result: string, over = {}) => ({
   selfChecks: [],
   unparsed: [],
   deadlinePassed: false,
+  duplicate: { result: 'ok', reasons: [], affectsExisting: [] },
   ...over,
 });
 // JDG-1 경량 판정: 사유·근거 문장 없이 개수만
@@ -44,6 +45,7 @@ const sm = (id: string, result: string, over = {}) => ({
   selfChecksCount: 0,
   unparsedCount: 0,
   deadlinePassed: false,
+  duplicate: { result: 'ok', affectsExistingCount: 0 },
   ...over,
 });
 const incomeRow = {
@@ -284,8 +286,11 @@ describe('상세 조건별 판정', () => {
     expect(
       within(table).getByText('직전학기 평점 3.2 < 기준 3.5'),
     ).toBeInTheDocument();
-    // 요약 문구와 근거 문장이 각각 한 번씩
-    expect(within(table).getAllByText('소득분위 5구간 이하')).toHaveLength(2);
+    // 요약 문구(기준값)와 근거 문장이 각각 한 번씩
+    expect(
+      within(table).getByText('학자금 지원구간 5구간 이하'),
+    ).toBeInTheDocument();
+    expect(within(table).getByText('소득분위 5구간 이하')).toBeInTheDocument();
     expect(
       within(table).getByText('소득분위 5구간 ≤ 기준 5구간'),
     ).toBeInTheDocument();

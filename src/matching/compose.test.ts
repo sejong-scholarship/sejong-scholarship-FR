@@ -12,7 +12,7 @@ const base = (over: Partial<Judgment>): Judgment => ({
   selfChecks: [],
   unparsed: [],
   deadlinePassed: false,
-  duplicatePending: false,
+  duplicate: { result: 'ok', reasons: [], affectsExisting: [] },
   ...over,
 });
 const row = (over: Partial<ConditionJudgment>): ConditionJudgment => ({
@@ -178,46 +178,105 @@ describe('any_of 항상 재합성', () => {
   });
 });
 
-describe('duplicatePending', () => {
-  it('소득 조건이 충족돼 지원 가능이 돼도 duplicatePending이면 확인 필요로 낮추고 사유를 붙인다', () => {
+const dup = (result: 'ok' | 'reduced' | 'conflict' | 'unknown') => ({
+  result,
+  reasons: [],
+  affectsExisting: [],
+});
+
+describe('중복수혜 반영', () => {
+  it('조건이 모두 충족(eligible)이어도 conflict면 지원 불가', () => {
+    const r = run(
+      [row({})],
+      {},
+      { result: 'eligible', duplicate: dup('conflict') },
+    );
+    expect(r.result).toBe('ineligible');
+  });
+  it('client_side를 충족해 eligible이 돼도 conflict면 지원 불가', () => {
+    const r = run(
+      [income(8)],
+      { income_bracket: 1 },
+      { duplicate: dup('conflict') },
+    );
+    expect(r.result).toBe('ineligible');
+  });
+  it('needs_client + unknown은 소득이 충족돼도 확인 필요', () => {
     const r = run(
       [row({}), income(8)],
       { income_bracket: 1 },
-      { duplicatePending: true },
+      { duplicate: dup('unknown') },
     );
     expect(r.result).toBe('check_needed');
-    expect(r.resultReason).toBe('수혜 중인 장학금과의 중복수혜 여부 확인 필요');
   });
-  it('duplicatePending이 아니면 지원 가능', () => {
-    const r = run(
-      [row({}), income(8)],
-      { income_bracket: 1 },
-      { duplicatePending: false },
-    );
-    expect(r.result).toBe('eligible');
-    expect(r.resultReason).toBeUndefined();
-  });
-  it('소득 불충족이면 duplicatePending이어도 지원 불가', () => {
+  it('unknown은 지원 불가를 확인 필요로 올리지 않는다', () => {
     expect(
-      run([income(8)], { income_bracket: 9 }, { duplicatePending: true })
+      run([income(8)], { income_bracket: 9 }, { duplicate: dup('unknown') })
+        .result,
+    ).toBe('ineligible');
+    expect(
+      run([row({})], {}, { result: 'ineligible', duplicate: dup('unknown') })
         .result,
     ).toBe('ineligible');
   });
-  it('유형별 결과에도 적용한다', () => {
+  it('reduced·ok는 판정을 바꾸지 않는다', () => {
+    expect(
+      run([row({})], {}, { result: 'eligible', duplicate: dup('reduced') })
+        .result,
+    ).toBe('eligible');
+    expect(
+      run([row({})], {}, { result: 'eligible', duplicate: dup('ok') }).result,
+    ).toBe('eligible');
+  });
+  it('서버가 지원 불가면 conflict가 아니어도 유지한다', () => {
+    const r = run(
+      [row({ state: 'unmet' })],
+      {},
+      { result: 'ineligible', duplicate: dup('ok') },
+    );
+    expect(r.result).toBe('ineligible');
+  });
+  it('duplicate 본문은 그대로 이어받는다', () => {
+    const d = { ...dup('reduced'), expectedAmountKrw: 5, originalAmountKrw: 9 };
+    expect(
+      run([row({})], {}, { result: 'eligible', duplicate: d }).duplicate,
+    ).toEqual(d);
+  });
+  it('서버가 duplicate unknown으로 check_needed를 내려도 client_side 소득으로 다시 계산한다', () => {
+    const over = { result: 'check_needed' as const, duplicate: dup('unknown') };
+    expect(run([income(8)], { income_bracket: 9 }, over).result).toBe(
+      'ineligible',
+    );
+    expect(run([income(8)], { income_bracket: 1 }, over).result).toBe(
+      'check_needed',
+    );
+    // duplicate가 ok면 소득 충족 시 지원 가능으로 올라간다
+    expect(
+      run(
+        [income(8)],
+        { income_bracket: 1 },
+        { result: 'check_needed', duplicate: dup('ok') },
+      ).result,
+    ).toBe('eligible');
+  });
+  it('유형별 결과에도 각 유형의 duplicate를 적용한다', () => {
     const r = run(
       [income(8)],
       { income_bracket: 1 },
       {
         byTrack: [
-          { track: 0, result: 'needs_client', duplicatePending: true },
-          { track: 1, result: 'needs_client' },
+          { track: 0, result: 'needs_client', duplicate: dup('unknown') },
+          { track: 1, result: 'needs_client', duplicate: dup('ok') },
+          { track: 2, result: 'needs_client', duplicate: dup('conflict') },
         ],
       },
     );
     expect(r.byTrack?.map((t) => t.result)).toEqual([
       'check_needed',
       'eligible',
+      'ineligible',
     ]);
+    expect(r.byTrack?.[0]?.duplicate.result).toBe('unknown');
   });
 });
 
@@ -253,8 +312,8 @@ describe('서버 결과 유지', () => {
       { income_bracket: 1 },
       {
         byTrack: [
-          { track: 0, result: 'needs_client' },
-          { track: 1, result: 'ineligible' },
+          { track: 0, result: 'needs_client', duplicate: dup('ok') },
+          { track: 1, result: 'ineligible', duplicate: dup('ok') },
         ],
       },
     );

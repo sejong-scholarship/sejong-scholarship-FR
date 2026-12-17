@@ -19,36 +19,33 @@ export type ConditionRow = Pick<
 > & {
   reason?: string;
 };
+export type DuplicateResult = components['schemas']['DuplicateDto']['result'];
 type TrackRow = {
   track: number;
   name?: string;
   reason?: string;
   result: Judgment['result'];
+  duplicate: { result: DuplicateResult };
 };
 type JudgmentBase<C extends ConditionRow> = {
   result: Judgment['result'];
   conditions: C[];
   byTrack?: TrackRow[];
+  duplicate: { result: DuplicateResult };
 };
 
+type WithFinal<R extends { result: unknown }> = Omit<R, 'result'> & {
+  result: FinalResult;
+};
 export type Composed<T extends JudgmentBase<ConditionRow>> = Omit<
   T,
   'result' | 'byTrack'
 > & {
   result: FinalResult;
-  byTrack?: {
-    track: number;
-    name?: string;
-    reason?: string;
-    result: FinalResult;
-  }[];
+  byTrack?: WithFinal<NonNullable<T['byTrack']>[number]>[];
 };
 export type ComposedJudgment = Composed<Judgment>;
 export type ComposedSummary = Composed<JudgmentSummary>;
-
-/** BE가 내려주는 duplicatePending (중복수혜 판정 전 보호). 없으면 false로 본다. */
-const pendingOf = (x: object): boolean | undefined =>
-  (x as { duplicatePending?: boolean }).duplicatePending;
 
 const unparsedCountOf = (j: Judgment | JudgmentSummary): number =>
   'unparsedCount' in j ? j.unparsedCount : j.unparsed.length;
@@ -215,51 +212,51 @@ export function composeJudgment(
       ? j.conditions
       : resolveConditions(j.conditions, co);
 
+  const hasClientSide = j.conditions.some((c) => c.state === 'client_side');
   const toFinal = (
     r: Judgment['result'],
-    duplicatePending: boolean | undefined,
+    duplicate: DuplicateResult,
   ): FinalResult => {
     if (r === 'ineligible') return 'ineligible';
     const recomputed = finalResult(
       topLevel(conditions).map((c) => c.state),
       unparsed > 0,
     );
+    // 서버 result는 중복수혜를 이미 합친 값이라 needs_client 신호가 사라질 수 있다.
+    // client_side 조건이 있으면 서버 result를 믿지 않고 조건 재합성 결과로 다시 계산한다.
     const merged =
-      r === 'needs_client'
+      r === 'needs_client' || hasClientSide
         ? recomputed
-        : // 서버가 정한 결과(중복수혜 확인 필요 등)보다 좋게 바꾸지 않는다
+        : // client_side가 없으면 서버가 정한 결과보다 좋게 바꾸지 않는다
           RANK[recomputed] < RANK[r]
           ? recomputed
           : r;
-    // 중복수혜 판정 전 보호: 소득 등을 합성해 지원 가능이 돼도 확인 필요로 낮춘다
-    return merged === 'eligible' && duplicatePending ? 'check_needed' : merged;
+    return applyDuplicate(merged, duplicate);
   };
   const { byTrack, ...rest } = j;
-  const result = toFinal(j.result, pendingOf(j));
-  // 합성 결과가 duplicatePending 때문에 낮아졌다면 같은 안내 문구를 붙인다
-  const lowered =
-    pendingOf(j) === true &&
-    result === 'check_needed' &&
-    toFinal(j.result, false) === 'eligible';
-  const existingReason = (j as { resultReason?: string }).resultReason;
   return {
     ...rest,
     conditions,
-    result,
-    ...((existingReason || lowered) && {
-      resultReason: existingReason ?? DUPLICATE_PENDING_REASON,
-    }),
+    result: toFinal(j.result, j.duplicate.result),
     ...(byTrack && {
       byTrack: byTrack.map((t) => ({
         ...t,
-        result: toFinal(t.result, pendingOf(t) ?? pendingOf(j)),
+        result: toFinal(t.result, t.duplicate.result),
       })),
     }),
   } as ComposedJudgment | ComposedSummary;
 }
 
-export const DUPLICATE_PENDING_REASON =
-  '수혜 중인 장학금과의 중복수혜 여부 확인 필요';
+/** 중복수혜 반영 (judgments.md): conflict → ineligible, unknown → (ineligible이 아니면) check_needed */
+export function applyDuplicate(
+  r: FinalResult,
+  duplicate: DuplicateResult,
+): FinalResult {
+  if (r === 'ineligible') return r;
+  if (duplicate === 'conflict') return 'ineligible';
+  if (duplicate === 'unknown') return 'check_needed';
+  return r;
+}
 
 export const RESULT_LABELS: Record<FinalResult, string> = {
   eligible: '지원 가능',
