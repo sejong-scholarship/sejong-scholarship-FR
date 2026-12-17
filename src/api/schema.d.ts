@@ -17,6 +17,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-1 가입 (이미 있는 이메일이어도 같은 응답) */
+        post: operations["AuthController_signup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-2 메일 인증 */
+        post: operations["AuthController_verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-3 인증 메일 재발송 (항상 같은 응답) */
+        post: operations["AuthController_resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-4 로그인 (refresh 쿠키 설정) */
+        post: operations["AuthController_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-5 access 재발급 (refresh 쿠키 교체) */
+        post: operations["AuthController_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AUTH-6 로그아웃 (refresh 폐기·쿠키 삭제) */
+        post: operations["AuthController_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ME-1 내 계정 */
+        get: operations["MeController_get"];
+        put?: never;
+        post?: never;
+        /** ME-4 탈퇴 (비밀번호 확인, 개인정보 즉시 삭제) */
+        delete: operations["MeController_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ME-2 내 프로필 (client_only 제외) */
+        get: operations["MeController_getProfile"];
+        /** ME-3 프로필 저장 (전체 교체) */
+        put: operations["MeController_putProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scholarships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SCH-1 게시된 장학 공고 목록 */
+        get: operations["ScholarshipsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scholarships/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SCH-2 공고 상세 (구조화 레코드 포함) */
+        get: operations["ScholarshipsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/session": {
         parameters: {
             query?: never;
@@ -120,6 +292,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ADN-2 공고 목록 (최근 게시일순) */
+        get: operations["NoticesController_list"];
+        put?: never;
+        /** ADN-1 공고 수동 등록 (본문 + PDF 최대 3개) */
+        post: operations["NoticesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ADN-3 공고 상세 + 구조화 버전 목록 */
+        get: operations["NoticesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notices/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** ADN-4 게시·숨김 상태 변경 */
+        patch: operations["NoticesController_updateStatus"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -129,6 +353,19 @@ export interface components {
             status: "ok" | "error";
             /** @enum {string} */
             db: "up" | "down";
+        };
+        SignupDto: {
+            /**
+             * @description 허용 도메인만 (ALLOWED_EMAIL_DOMAINS)
+             * @example student@sju.ac.kr
+             */
+            email: string;
+            /** @description 10자 이상, 72바이트 이하, 이메일과 달라야 함 */
+            password: string;
+        };
+        AcceptedDto: {
+            /** @example 요청을 받았습니다. 메일함을 확인해 주세요 */
+            message: string;
         };
         ErrorResponseDto: {
             /** @example 404 */
@@ -140,6 +377,111 @@ export interface components {
             code: string;
             /** @example Cannot GET /admin/session */
             message: string;
+        };
+        VerifyEmailDto: {
+            /** @description 인증 링크의 token */
+            token: string;
+        };
+        ResendVerificationDto: {
+            /** @example student@sju.ac.kr */
+            email: string;
+        };
+        LoginDto: {
+            /** @example student@sju.ac.kr */
+            email: string;
+            password: string;
+        };
+        AccessTokenDto: {
+            /** @description access JWT (Authorization: Bearer) */
+            accessToken: string;
+            /**
+             * @description 유효 시간(초)
+             * @example 900
+             */
+            expiresIn: number;
+        };
+        MeDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example student@sju.ac.kr */
+            email: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProfileDataDto: {
+            /** @enum {string} */
+            enrollment_status: "enrolled" | "on_leave" | "graduating" | "exceeded_term";
+            grade_level: number;
+            departments: string[];
+            terms: Record<string, never>[];
+            receipts: Record<string, never>[];
+        };
+        DeleteMeDto: {
+            /** @description 탈퇴 확인용 현재 비밀번호 */
+            password: string;
+        };
+        ScholarshipSummaryDto: {
+            /**
+             * Format: uuid
+             * @description notices.id
+             */
+            id: string;
+            name: string;
+            organization: string | null;
+            /** @enum {string|null} */
+            category: "internal" | "external_recommended" | "external_direct" | null;
+            /** @enum {string|null} */
+            applyRoute: "school" | "institution" | "both" | null;
+            /**
+             * Format: date-time
+             * @description 가장 이른 마감 단계(is_deadline)의 end. 날짜만 있으면 그날 23:59:59 KST. 없으면 null
+             */
+            deadline: string | null;
+            /** @example 300만원 */
+            amountSummary: string | null;
+            url: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+        };
+        ScholarshipListDto: {
+            items: components["schemas"]["ScholarshipSummaryDto"][];
+            total: number;
+            page: number;
+            limit: number;
+        };
+        ScholarshipAttachmentDto: {
+            name: string;
+            /** @enum {string} */
+            kind: "pdf" | "hwp" | "hwpx" | "other";
+        };
+        ScholarshipDetailDto: {
+            /**
+             * Format: uuid
+             * @description notices.id
+             */
+            id: string;
+            name: string;
+            organization: string | null;
+            /** @enum {string|null} */
+            category: "internal" | "external_recommended" | "external_direct" | null;
+            /** @enum {string|null} */
+            applyRoute: "school" | "institution" | "both" | null;
+            /**
+             * Format: date-time
+             * @description 가장 이른 마감 단계(is_deadline)의 end. 날짜만 있으면 그날 23:59:59 KST. 없으면 null
+             */
+            deadline: string | null;
+            /** @example 300만원 */
+            amountSummary: string | null;
+            url: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** @description 자격요건 스키마 v1 레코드 전체 (근거 포함) */
+            record: {
+                [key: string]: unknown;
+            };
+            bodyText: string;
+            attachments: components["schemas"]["ScholarshipAttachmentDto"][];
         };
         CollectionOptionsDto: {
             /** @description 목록 페이지 수 */
@@ -159,7 +501,7 @@ export interface components {
              * @example sejong_board
              * @enum {string}
              */
-            source: "sejong_board";
+            source: "sejong_board" | "kosaf_api";
             /** @description 요청한 관리자 이름 (자유 입력) */
             requestedBy?: string;
             options?: components["schemas"]["CollectionOptionsDto"];
@@ -248,6 +590,130 @@ export interface components {
             /** @description 생략하면 기존 값 유지 */
             options?: components["schemas"]["CollectionOptionsDto"];
         };
+        CreateNoticeFormDto: {
+            title: string;
+            organization?: string;
+            /** @description 원문 주소 (http/https) */
+            url?: string;
+            /** @description 공고 본문 텍스트 */
+            bodyText: string;
+            /** @description PDF 최대 3개, 각 20MB. 텍스트만 추출해 저장하고 원본은 저장하지 않는다 */
+            files?: string[];
+        };
+        NoticeAttachmentDto: {
+            name: string;
+            /** @enum {string} */
+            kind: "pdf" | "hwp" | "hwpx" | "other";
+            url?: string;
+            /** @description 추출한 텍스트 */
+            text?: string;
+            skipped_reason?: string;
+        };
+        NoticeDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "sejong_board" | "kosaf_api" | "manual";
+            sourceId: string;
+            url: string | null;
+            title: string;
+            organization: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** @enum {string} */
+            noticeType: "application" | "result" | "payment" | "other";
+            /** @enum {string} */
+            status: "collected" | "structured" | "failed" | "published" | "hidden";
+            statusReason: string | null;
+            needsReview: boolean;
+            /** Format: uuid */
+            currentRecordId: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            bodyText: string;
+            attachments: components["schemas"]["NoticeAttachmentDto"][];
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            fetchedAt: string;
+        };
+        NoticeSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "sejong_board" | "kosaf_api" | "manual";
+            sourceId: string;
+            url: string | null;
+            title: string;
+            organization: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** @enum {string} */
+            noticeType: "application" | "result" | "payment" | "other";
+            /** @enum {string} */
+            status: "collected" | "structured" | "failed" | "published" | "hidden";
+            statusReason: string | null;
+            needsReview: boolean;
+            /** Format: uuid */
+            currentRecordId: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        NoticeListDto: {
+            items: components["schemas"]["NoticeSummaryDto"][];
+            total: number;
+            page: number;
+            limit: number;
+        };
+        ScholarshipRecordVersionDto: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            record: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            structuredBy: "llm" | "admin";
+            model: string | null;
+            createdBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        NoticeDetailDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "sejong_board" | "kosaf_api" | "manual";
+            sourceId: string;
+            url: string | null;
+            title: string;
+            organization: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** @enum {string} */
+            noticeType: "application" | "result" | "payment" | "other";
+            /** @enum {string} */
+            status: "collected" | "structured" | "failed" | "published" | "hidden";
+            statusReason: string | null;
+            needsReview: boolean;
+            /** Format: uuid */
+            currentRecordId: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            bodyText: string;
+            attachments: components["schemas"]["NoticeAttachmentDto"][];
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            fetchedAt: string;
+            /** @description 구조화 버전 (최신 버전이 먼저) */
+            records: components["schemas"]["ScholarshipRecordVersionDto"][];
+        };
+        UpdateNoticeStatusDto: {
+            /** @enum {string} */
+            status: "published" | "hidden";
+            reason?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -286,6 +752,417 @@ export interface operations {
             };
         };
     };
+    AuthController_signup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED · EMAIL_DOMAIN_NOT_ALLOWED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED · TOKEN_INVALID (없음·만료·사용됨 구분 안 함) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendVerificationDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedDto"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessTokenDto"];
+                };
+            };
+            /** @description INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessTokenDto"];
+                };
+            };
+            /** @description REFRESH_INVALID */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteMeDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeController_getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDataDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description 저장된 프로필 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeController_putProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileDataDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDataDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED · SENSITIVE_FIELD_REJECTED (client_only 포함) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ScholarshipsController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                category?: "internal" | "external_recommended" | "external_direct";
+                applyRoute?: "school" | "institution" | "both";
+                /** @description open: 마감이 지나지 않았거나 마감이 없는 공고 */
+                deadline?: "open" | "all";
+                /** @description deadline: 마감 임박순 (마감 없는 공고는 뒤), recent: 게시일 최신순 */
+                sort?: "deadline" | "recent";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScholarshipListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ScholarshipsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description notices.id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScholarshipDetailDto"];
+                };
+            };
+            /** @description 게시되지 않았거나 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     AdminSessionController_check: {
         parameters: {
             query?: never;
@@ -316,7 +1193,7 @@ export interface operations {
     CollectionRunsController_list: {
         parameters: {
             query?: {
-                source?: "sejong_board";
+                source?: "sejong_board" | "kosaf_api";
                 limit?: number;
             };
             header?: never;
@@ -534,6 +1411,173 @@ export interface operations {
             };
             /** @description 관리자 키가 없거나 틀림 (또는 없는 source) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NoticesController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                status?: "collected" | "structured" | "failed" | "published" | "hidden";
+                source?: "sejong_board" | "kosaf_api" | "manual";
+                /** @description 제목 검색 (부분 일치, 대소문자 무시) */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NoticesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateNoticeFormDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED · FILE_REJECTED (PDF가 아님·크기·개수 초과) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NoticesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeDetailDto"];
+                };
+            };
+            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NoticesController_updateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNoticeStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description NO_RECORD — published인데 구조화 결과가 없음 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

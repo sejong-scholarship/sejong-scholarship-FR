@@ -8,6 +8,8 @@ export type MockRequest = {
   query: URLSearchParams;
   headers: Headers;
   body: unknown;
+  /** multipart 요청이면 FormData */
+  formData?: FormData;
   params: Record<string, string>;
 };
 
@@ -75,6 +77,7 @@ export function mockApi(handlers: Record<string, Handler>) {
         query: url.searchParams,
         headers: new Headers(init?.headers),
         body: typeof rawBody === 'string' ? JSON.parse(rawBody) : undefined,
+        formData: rawBody instanceof FormData ? rawBody : undefined,
         params: {},
       };
       requests.push(req);

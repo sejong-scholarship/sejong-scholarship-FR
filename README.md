@@ -56,11 +56,12 @@ scripts/        node 스크립트 (OS 무관)
 
 | 경로 | 화면 |
 |---|---|
-| `/` | 맞춤 공고 목록 |
+| `/` | 공고 목록 (필터·정렬) |
 | `/scholarships/:id` | 공고 상세 |
-| `/profile` | 프로필 |
+| `/signup` · `/login` · `/verify-email?token=` | 가입 · 로그인 · 메일 인증 |
+| `/profile` | 프로필 (로그인 필요, 성적 엑셀 가져오기 포함) |
 | `/calendar` | 마감 캘린더 |
-| `/admin` | 관리자 (`/admin/scholarships/new` 공고 수동 등록, `/admin/review` 검수 목록) |
+| `/admin` | 관리자 (`/admin/scholarships/new` 공고 수동 등록, `/admin/review` 검수 목록, `/admin/review/:id` 검수 상세) |
 | 그 외 | 404 |
 
 ## 브랜치
@@ -68,3 +69,11 @@ scripts/        node 스크립트 (OS 무관)
 - `main`: 배포 기준
 - `develop`: 기본 · 통합 브랜치
 - 기능 작업은 `develop`에서 `feat/*` `fix/*` `chore/*` 브랜치를 만들어 PR로 머지한다.
+
+## 인증 · 프로필 메모
+
+- access token은 메모리에만 둔다(새로고침하면 `/api/auth/refresh`로 복원, refresh 쿠키 `sjs_refresh`). 401이면 refresh 한 번 뒤 재요청한다.
+- 로컬에서는 BE가 메일을 보내지 않고 인증 링크(`{FR_ORIGIN}/verify-email?token=...`)를 서버 로그에 찍는다.
+- 소득분위·중위소득·특수자격은 `localStorage`에만 저장하고 서버 요청에 넣지 않는다.
+- 성적 엑셀은 브라우저에서 SheetJS(`xlsx`)로 읽고 원본을 올리지 않는다. 테스트용 가짜 xlsx는 `src/test/transcript-fixtures.ts`가 코드로 만든다 (실제 성적 파일 커밋 금지).
+- `src/data/departments.json`은 pipeline 레포 `data/departments.json`의 사본이다 (원본이 바뀌면 다시 복사).

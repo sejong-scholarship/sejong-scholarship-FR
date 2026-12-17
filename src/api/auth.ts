@@ -1,0 +1,79 @@
+import type { components } from './schema';
+import { apiRequest, refreshAccessToken } from './client';
+import { setAccessToken } from '../auth/session';
+
+// 학생 인증 API (docs tech/api/auth.md, AUTH-1~6 · ME-1)
+
+export type Me = components['schemas']['MeDto'];
+
+export const MIN_PASSWORD_LENGTH = 10;
+export const MAX_PASSWORD_BYTES = 72;
+
+export function signup(email: string, password: string): Promise<void> {
+  return apiRequest<void>('POST', '/auth/signup', {
+    body: { email, password },
+  });
+}
+
+export function verifyEmail(token: string): Promise<void> {
+  return apiRequest<void>('POST', '/auth/verify-email', { body: { token } });
+}
+
+export function resendVerification(email: string): Promise<void> {
+  return apiRequest<void>('POST', '/auth/resend-verification', {
+    body: { email },
+  });
+}
+
+/** 로그인. access token은 메모리에만 둔다 (refresh 쿠키는 BE가 심는다). */
+export async function login(email: string, password: string): Promise<void> {
+  const res = await apiRequest<components['schemas']['AccessTokenDto']>(
+    'POST',
+    '/auth/login',
+    { body: { email, password } },
+  );
+  setAccessToken(res.accessToken);
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await apiRequest<void>('POST', '/auth/logout');
+  } finally {
+    setAccessToken(null);
+  }
+}
+
+export function fetchMe(): Promise<Me> {
+  return apiRequest<Me>('GET', '/me', { auth: true });
+}
+
+/** 앱 시작 때 조용히 로그인 복원. 실패하면 null. */
+export async function restoreSession(): Promise<Me | null> {
+  const token = await refreshAccessToken();
+  if (!token) return null;
+  try {
+    return await fetchMe();
+  } catch {
+    return null;
+  }
+}
+
+/** 에러를 사용자 문구로 바꾼다. */
+export function authErrorMessage(err: unknown, fallback: string): string {
+  const code = (err as { code?: string } | null)?.code;
+  const status = (err as { status?: number } | null)?.status;
+  if (status === 429 || code === 'RATE_LIMITED')
+    return '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+  if (code === 'EMAIL_DOMAIN_NOT_ALLOWED')
+    return '세종대학교 메일(@sju.ac.kr)만 가입할 수 있습니다.';
+  if (code === 'INVALID_CREDENTIALS')
+    return '이메일 또는 비밀번호가 맞지 않습니다.';
+  if (code === 'TOKEN_INVALID')
+    return '인증 링크가 만료되었거나 이미 사용되었습니다.';
+  if (
+    code === 'VALIDATION_FAILED' &&
+    typeof (err as Error).message === 'string'
+  )
+    return (err as Error).message;
+  return fallback;
+}

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { storeTestAdminKey } from './test/admin-fixtures';
-import { json, mockApi } from './test/mock-api';
+import { apiError, json, mockApi } from './test/mock-api';
 import { renderRoute } from './test/render-route';
 
 describe('라우팅', () => {
@@ -9,6 +9,20 @@ describe('라우팅', () => {
     // 관리자 화면은 키 확인 뒤에 보이므로 키가 맞는 BE로 둔다.
     storeTestAdminKey();
     mockApi({
+      'GET /scholarships': () =>
+        json(200, { items: [], total: 0, page: 1, limit: 20 }),
+      'GET /scholarships/:id': () => apiError(404, 'NOT_FOUND', '없음'),
+      'POST /auth/refresh': () =>
+        json(200, { accessToken: 't', expiresIn: 900 }),
+      'GET /me': () =>
+        json(200, {
+          id: 'u1',
+          email: 'a@sju.ac.kr',
+          createdAt: '2026-12-17T00:00:00Z',
+        }),
+      'GET /me/profile': () => apiError(404, 'NOT_FOUND', '없음'),
+      'GET /admin/notices': () =>
+        json(200, { items: [], total: 0, page: 1, limit: 20 }),
       'GET /admin/session': () => json(204),
       'GET /admin/collection-runs': () => json(200, []),
       'GET /admin/collection-schedules': () => json(200, []),
@@ -16,8 +30,10 @@ describe('라우팅', () => {
   });
 
   it.each([
-    ['/', '맞춤 공고 목록'],
+    ['/', '공고 목록'],
     ['/scholarships/42', '공고 상세'],
+    ['/signup', '회원가입'],
+    ['/verify-email', '메일 인증'],
     ['/profile', '프로필'],
     ['/calendar', '마감 캘린더'],
     ['/admin', '관리자'],
@@ -45,11 +61,6 @@ describe('라우팅', () => {
     renderRoute('/');
     const nav = await screen.findByRole('navigation', { name: '주요 메뉴' });
     expect(nav).toBeInTheDocument();
-  });
-
-  it('공고 상세는 경로의 공고 ID를 보여준다', async () => {
-    renderRoute('/scholarships/42');
-    expect(await screen.findByText(/42/)).toBeInTheDocument();
   });
 
   it('레이아웃 하단에 서버 상태를 보여준다', async () => {
