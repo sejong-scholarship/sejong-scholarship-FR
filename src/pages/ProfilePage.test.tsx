@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { USER } from '../test/auth-fixtures';
 import { loggedInHandlers } from '../test/auth-fixtures';
 import { apiError, json, mockApi } from '../test/mock-api';
@@ -40,6 +40,12 @@ async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('학년'), '3');
   await user.selectOptions(screen.getByLabelText('주전공'), 'history');
 }
+
+// 프로필 화면은 지연 로드(xlsx 포함)라 첫 테스트가 모듈 로딩 시간을 떠안아 느린 환경에서 간헐 실패했다.
+beforeAll(async () => {
+  await import('./ProfilePage');
+  await import('xlsx');
+}, 60000);
 
 describe('프로필', () => {
   it('필수 항목이 비면 검증 오류를 보여주고 저장하지 않는다', async () => {

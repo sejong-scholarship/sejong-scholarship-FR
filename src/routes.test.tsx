@@ -1,9 +1,14 @@
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { markSession } from './auth/session';
 import { storeTestAdminKey } from './test/admin-fixtures';
 import { apiError, json, mockApi } from './test/mock-api';
 import { renderRoute } from './test/render-route';
+
+// 지연 로드되는 프로필 화면을 미리 읽어 두어 첫 렌더가 느린 환경에서 시간 초과되지 않게 한다.
+beforeAll(async () => {
+  await import('./pages/ProfilePage');
+}, 60000);
 
 describe('라우팅', () => {
   beforeEach(() => {

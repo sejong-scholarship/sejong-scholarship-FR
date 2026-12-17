@@ -1,9 +1,7 @@
-import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router';
 import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
 import { RouteError } from './components/RouteError';
-import { LoadingState } from './components/status';
 import { AdminCollectionPage } from './pages/admin/AdminCollectionPage';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { AdminLayout } from './pages/admin/AdminLayout';
@@ -14,14 +12,10 @@ import { CalendarPage } from './pages/CalendarPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SignupPage } from './pages/auth/SignupPage';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage';
+import { LazyProfilePage } from './pages/LazyProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ScholarshipDetailPage } from './pages/ScholarshipDetailPage';
 import { ScholarshipListPage } from './pages/ScholarshipListPage';
-
-// 프로필 화면은 엑셀 파서(xlsx)까지 이어지므로 처음 들어갈 때 내려받는다.
-const ProfilePage = lazy(() =>
-  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
-);
 
 export const routes: RouteObject[] = [
   {
@@ -39,11 +33,7 @@ export const routes: RouteObject[] = [
         children: [
           {
             path: 'profile',
-            element: (
-              <Suspense fallback={<LoadingState />}>
-                <ProfilePage />
-              </Suspense>
-            ),
+            element: <LazyProfilePage />,
           },
         ],
       },
