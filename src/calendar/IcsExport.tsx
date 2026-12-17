@@ -230,6 +230,11 @@ function ImportGuide() {
           Outlook: 파일 → 열기 및 내보내기 → 가져오기/내보내기에서 iCalendar
           파일을 가져옵니다
         </li>
+        <li>
+          Google 캘린더는 파일의 알림을 무시합니다 — 일정에 알림을 직접
+          설정하세요
+        </li>
+        <li>Outlook은 알림이 하나만 적용될 수 있습니다</li>
       </ul>
     </details>
   );

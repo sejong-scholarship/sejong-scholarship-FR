@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { deadlineInfo } from '../deadline/deadline';
+import { useNow } from '../time/useNow';
 
 const STYLES = {
   urgent: 'bg-red-600 text-white',
@@ -16,8 +16,8 @@ export function DeadlineBadge({
   deadline: string | null | undefined;
   now?: Date;
 }) {
-  const [mounted] = useState(() => new Date());
-  const info = deadlineInfo(deadline, now ?? mounted);
+  const current = useNow();
+  const info = deadlineInfo(deadline, now ?? current);
   const style = info.urgent
     ? STYLES.urgent
     : info.kind === 'dday'

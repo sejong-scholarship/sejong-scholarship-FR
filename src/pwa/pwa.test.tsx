@@ -34,7 +34,7 @@ describe('PWA 설정', () => {
     expect(pwaOptions.devOptions?.enabled).toBe(false);
   });
 
-  it('/api는 캐시 대상이 아니다 (runtimeCaching 없음, navigateFallback 제외)', () => {
+  it('서비스 워커가 /api를 캐시하지 않는다 (runtimeCaching 없음, navigateFallback 제외)', () => {
     const wb = pwaOptions.workbox!;
     expect(wb.runtimeCaching ?? []).toEqual([]);
     const deny = wb.navigateFallbackDenylist ?? [];

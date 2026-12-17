@@ -16,6 +16,7 @@ import {
   type CalendarEntry,
 } from '../calendar/model';
 import { useComposedJudgments } from '../matching/hooks';
+import { useNow } from '../time/useNow';
 import {
   isJudgmentFilter,
   JUDGMENT_FILTERS,
@@ -43,7 +44,7 @@ const chipStyle = (e: CalendarEntry) =>
 
 // PRD-007 마감 캘린더: 월 달력(데스크톱) · 다가오는 마감 목록(모바일)
 export function CalendarPage() {
-  const [now] = useState(() => new Date());
+  const now = useNow();
   const today = kstParts(now);
   const todayKey = kstDateKey(today);
   const [ym, setYm] = useState({ year: today.year, month: today.month });

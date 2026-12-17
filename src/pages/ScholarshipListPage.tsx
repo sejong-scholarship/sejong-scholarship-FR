@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   APPLY_ROUTE_LABELS,
@@ -16,6 +16,7 @@ import { IcsExport } from '../calendar/IcsExport';
 import { DeadlineBadge } from '../components/DeadlineBadge';
 import { JudgmentBadge } from '../components/JudgmentBadge';
 import { useComposedJudgments } from '../matching/hooks';
+import { useNow } from '../time/useNow';
 import type { ComposedSummary, FinalResult } from '../matching/compose';
 import {
   isJudgmentFilter,
@@ -66,7 +67,7 @@ export function ScholarshipListPage() {
     });
   }, [allQuery.data, judgmentMap, judgmentFilter]);
 
-  const [now] = useState(() => new Date());
+  const now = useNow();
   // .ics 내보내기 후보: 판정 필터를 거친 공고 전체 (판정이 없으면 지금 페이지 공고)
   const exportEntries = useMemo(
     () =>

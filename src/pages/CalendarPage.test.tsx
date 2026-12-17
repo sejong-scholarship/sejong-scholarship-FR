@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loggedInHandlers } from '../test/auth-fixtures';
@@ -312,9 +312,9 @@ describe('.ics 내보내기', () => {
       .getByText('캘린더에 가져오는 방법')
       .closest('details')!;
     expect(guide).not.toHaveAttribute('open');
-    expect(within(guide).getByText(/Google 캘린더/)).toBeInTheDocument();
+    expect(within(guide).getByText(/Google 캘린더:/)).toBeInTheDocument();
     expect(within(guide).getByText(/Apple 캘린더/)).toBeInTheDocument();
-    expect(within(guide).getByText(/Outlook/)).toBeInTheDocument();
+    expect(within(guide).getByText(/Outlook:/)).toBeInTheDocument();
   });
 
   it('비로그인이면 로그인 안내', async () => {
@@ -379,5 +379,65 @@ describe('목록·상세 마감 배지', () => {
     expect(await screen.findByTestId('deadline-badge')).toHaveTextContent(
       'D-3',
     );
+  });
+});
+
+describe('자정을 넘겨 켜 둔 화면', () => {
+  // 12-20 12:00 KST에 열고, 12-21 00:01 KST에 앱이 다시 보인다.
+  const crossMidnight = () => {
+    vi.setSystemTime(new Date('2026-12-20T03:00:00Z'));
+  };
+  const afterMidnight = () => {
+    vi.setSystemTime(new Date('2026-12-20T15:01:00Z'));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  };
+
+  it('캘린더의 "오늘 마감" 배지가 날짜가 바뀌면 "마감"으로 바뀐다', async () => {
+    crossMidnight();
+    api();
+    renderRoute('/calendar');
+    await screen.findByLabelText('맞춤 판정');
+    await waitFor(() =>
+      expect(screen.getAllByText('오늘 마감').length).toBeGreaterThan(0),
+    );
+    afterMidnight();
+    await waitFor(() => expect(screen.queryByText('오늘 마감')).toBeNull());
+  });
+
+  it('.ics 기본 선택에서 지난 공고가 빠진다', async () => {
+    const user = userEvent.setup();
+    crossMidnight();
+    api();
+    renderRoute('/');
+    await screen.findByText('지원가능장학');
+    await user.click(screen.getByRole('button', { name: '내 캘린더에 추가' }));
+    expect(
+      await screen.findByRole('button', { name: /\.ics 파일 받기 \(2건\)/ }),
+    ).toBeInTheDocument();
+    afterMidnight();
+    expect(
+      await screen.findByRole('button', { name: /\.ics 파일 받기 \(0건\)/ }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('.ics 가져오기 안내', () => {
+  it('Google은 알림 무시, Outlook은 알림 하나만 적용됨을 알린다', async () => {
+    const user = userEvent.setup();
+    api();
+    renderRoute('/calendar');
+    await screen.findByLabelText('맞춤 판정');
+    await user.click(screen.getByRole('button', { name: '내 캘린더에 추가' }));
+    await user.click(screen.getByText('캘린더에 가져오는 방법'));
+    expect(
+      screen.getByText(
+        /Google 캘린더는 파일의 알림을 무시합니다 — 일정에 알림을 직접 설정하세요/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Outlook은 알림이 하나만 적용될 수 있습니다/),
+    ).toBeInTheDocument();
   });
 });
