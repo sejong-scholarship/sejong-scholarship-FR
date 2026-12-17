@@ -8,6 +8,7 @@ import {
 } from '../../api/adminNotices';
 import { ApiError } from '../../api/client';
 import { subButtonClass } from '../../components/Field';
+import { SafeLink } from '../../components/SafeLink';
 import { ErrorState, LoadingState } from '../../components/status';
 
 // PRD-003 검수 상세: 원문 · 첨부 텍스트 · 구조화 버전 · 게시/숨김
@@ -62,14 +63,9 @@ export function AdminNoticeDetailPage() {
         {n.organization && ` · ${n.organization}`}
       </p>
       {n.url && (
-        <a
-          href={n.url}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="text-sm underline"
-        >
+        <SafeLink url={n.url} className="text-sm underline">
           원문 링크
-        </a>
+        </SafeLink>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <input

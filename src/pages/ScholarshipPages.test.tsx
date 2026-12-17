@@ -94,6 +94,27 @@ describe('공고 상세', () => {
     expect(screen.getByText('a.pdf (pdf)')).toBeInTheDocument();
   });
 
+  it.each(['javascript:alert(1)', 'data:text/html,x', 'ftp://example.com/a'])(
+    'http·https가 아닌 원문 주소(%s)는 링크로 만들지 않고 텍스트로 보여준다',
+    async (url) => {
+      mockApi({
+        ...refreshFail,
+        'GET /scholarships/:id': () =>
+          json(200, {
+            ...item,
+            url,
+            record: {},
+            bodyText: '본문',
+            attachments: [],
+          }),
+      });
+      renderRoute(`/scholarships/${item.id}`);
+      expect(await screen.findByText('본문')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: '원문 보기' })).toBeNull();
+      expect(screen.getByText(url, { exact: false })).toBeInTheDocument();
+    },
+  );
+
   it('없는 공고는 안내를 보여준다', async () => {
     mockApi({
       ...refreshFail,

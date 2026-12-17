@@ -145,6 +145,50 @@ describe('관리자 검수', () => {
     });
   });
 
+  it('원문 주소가 http·https가 아니면 링크로 만들지 않는다', async () => {
+    storeTestAdminKey();
+    mockApi({
+      ...common,
+      'GET /admin/notices/:id': () =>
+        json(200, {
+          ...base,
+          url: 'javascript:alert(1)',
+          bodyText: '가상 원문 내용',
+          attachments: [],
+          firstSeenAt: base.updatedAt,
+          fetchedAt: base.updatedAt,
+          records: [],
+        }),
+    });
+    renderRoute(`/admin/review/${base.id}`);
+    expect(await screen.findByText('가상 원문 내용')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '원문 링크' })).toBeNull();
+    expect(
+      screen.getByText('javascript:alert(1)', { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it('http 원문 주소는 링크로 보여준다', async () => {
+    storeTestAdminKey();
+    mockApi({
+      ...common,
+      'GET /admin/notices/:id': () =>
+        json(200, {
+          ...base,
+          url: 'http://example.com/a',
+          bodyText: '가상 원문 내용',
+          attachments: [],
+          firstSeenAt: base.updatedAt,
+          fetchedAt: base.updatedAt,
+          records: [],
+        }),
+    });
+    renderRoute(`/admin/review/${base.id}`);
+    expect(
+      await screen.findByRole('link', { name: '원문 링크' }),
+    ).toHaveAttribute('href', 'http://example.com/a');
+  });
+
   it('게시가 NO_RECORD 409면 안내를 보여주고, 숨김은 성공한다', async () => {
     storeTestAdminKey();
     const { requests } = mockApi({

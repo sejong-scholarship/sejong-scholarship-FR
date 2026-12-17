@@ -6,6 +6,7 @@ import {
   useScholarship,
 } from '../api/scholarships';
 import { ApiError } from '../api/client';
+import { SafeLink } from '../components/SafeLink';
 import { EmptyState, ErrorState, LoadingState } from '../components/status';
 
 // PRD-005 공고 상세. 조건·근거 문장·판정은 3주차에 붙인다.
@@ -54,14 +55,9 @@ export function ScholarshipDetailPage() {
           <dd>{s.postedAt ? formatDate(s.postedAt) : '-'}</dd>
         </dl>
         {s.url && (
-          <a
-            href={s.url}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="underline"
-          >
+          <SafeLink url={s.url} className="underline">
             원문 보기
-          </a>
+          </SafeLink>
         )}
         <div>
           <h3 className="font-medium">공고 본문</h3>
