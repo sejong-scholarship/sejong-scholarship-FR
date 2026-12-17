@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router';
 import { RequireAuth } from './auth/RequireAuth';
+import { RequireVerified } from './auth/RequireVerified';
 import { Layout } from './components/Layout';
 import { RouteError } from './components/RouteError';
 import { AdminCollectionPage } from './pages/admin/AdminCollectionPage';
@@ -16,6 +17,8 @@ import { LazyProfilePage } from './pages/LazyProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ScholarshipDetailPage } from './pages/ScholarshipDetailPage';
 import { ScholarshipListPage } from './pages/ScholarshipListPage';
+import { VerifyStudentEmailPage } from './pages/student/VerifyStudentEmailPage';
+import { VerifyStudentPage } from './pages/student/VerifyStudentPage';
 
 export const routes: RouteObject[] = [
   {
@@ -31,9 +34,14 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth />,
         children: [
+          { path: 'verify-student', element: <VerifyStudentPage /> },
           {
-            path: 'profile',
-            element: <LazyProfilePage />,
+            path: 'verify-student-email',
+            element: <VerifyStudentEmailPage />,
+          },
+          {
+            element: <RequireVerified />,
+            children: [{ path: 'profile', element: <LazyProfilePage /> }],
           },
         ],
       },

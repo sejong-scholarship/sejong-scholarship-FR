@@ -8,6 +8,12 @@ export function RequireAuth() {
   const location = useLocation();
   if (status === 'loading') return <LoadingState label="로그인 확인 중…" />;
   if (status === 'anonymous')
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname + location.search }}
+      />
+    );
   return <Outlet />;
 }

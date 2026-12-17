@@ -70,11 +70,7 @@ export function LoginPage() {
     <section className="mx-auto max-w-sm">
       <h1 className="mb-4 text-xl font-bold">로그인</h1>
       <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-3">
-        <Field
-          id="login-email"
-          label="세종대 메일"
-          error={errors.email?.message}
-        >
+        <Field id="login-email" label="이메일" error={errors.email?.message}>
           <input
             id="login-email"
             type="email"

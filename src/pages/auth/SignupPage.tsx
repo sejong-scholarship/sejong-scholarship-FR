@@ -92,20 +92,16 @@ export function SignupPage() {
     <section className="mx-auto max-w-sm">
       <h1 className="mb-2 text-xl font-bold">회원가입</h1>
       <p className="mb-4 text-sm text-gray-600">
-        세종대학교 메일(@sju.ac.kr)로만 가입할 수 있습니다. 가입 후 메일로 온
-        링크를 열어 인증하세요.
+        평소 쓰는 메일로 가입할 수 있습니다. 가입 후 메일로 온 링크를 열어
+        인증하세요. 맞춤 판정은 로그인 후 재학생 인증을 마치면 쓸 수 있습니다.
       </p>
       <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-3">
-        <Field
-          id="signup-email"
-          label="세종대 메일"
-          error={errors.email?.message}
-        >
+        <Field id="signup-email" label="이메일" error={errors.email?.message}>
           <input
             id="signup-email"
             type="email"
             autoComplete="email"
-            placeholder="student@sju.ac.kr"
+            placeholder="you@example.com"
             className={inputClass}
             aria-invalid={errors.email ? true : undefined}
             {...register('email', {

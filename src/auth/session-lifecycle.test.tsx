@@ -50,7 +50,7 @@ describe('로그인 흔적 플래그 (refresh 시도 조건)', () => {
     });
     const user = userEvent.setup();
     renderRoute('/login');
-    await user.type(await screen.findByLabelText('세종대 메일'), 'a@sju.ac.kr');
+    await user.type(await screen.findByLabelText('이메일'), 'a@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'whatever-pw-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
     await screen.findByText(USER.email);
@@ -124,7 +124,7 @@ describe('로그아웃·인증 상실 뒤 브라우저 전용 값', () => {
     expect(loadClientOnly(USER.id)).toEqual({});
 
     await user.click(screen.getByRole('link', { name: '로그인' }));
-    await user.type(await screen.findByLabelText('세종대 메일'), 'b@sju.ac.kr');
+    await user.type(await screen.findByLabelText('이메일'), 'b@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'whatever-pw-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
     await screen.findByText(USER_B.email);

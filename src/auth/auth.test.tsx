@@ -12,14 +12,16 @@ const noRefresh = {
 };
 
 describe('가입', () => {
-  it('세종대 메일 안내와 비밀번호 10자 규칙을 검증한다', async () => {
+  it('세종대 메일만 가입 가능하다는 안내가 없고, 비밀번호 10자 규칙을 검증한다', async () => {
     mockApi(noRefresh);
     const user = userEvent.setup();
     renderRoute('/signup');
+    await screen.findByLabelText('이메일');
     expect(
-      await screen.findByText(/@sju\.ac\.kr/, { selector: 'p' }),
-    ).toBeInTheDocument();
-    await user.type(screen.getByLabelText('세종대 메일'), 'a@sju.ac.kr');
+      screen.queryByText(/로만 가입할 수 있습니다/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/세종대학교 메일/)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('이메일'), 'a@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'short');
     await user.click(screen.getByRole('button', { name: '가입하기' }));
     expect(
@@ -35,7 +37,7 @@ describe('가입', () => {
     });
     const user = userEvent.setup();
     renderRoute('/signup');
-    await user.type(await screen.findByLabelText('세종대 메일'), 'a@sju.ac.kr');
+    await user.type(await screen.findByLabelText('이메일'), 'a@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
     await user.click(screen.getByRole('button', { name: '가입하기' }));
     expect(
@@ -54,24 +56,35 @@ describe('가입', () => {
     ).toBeInTheDocument();
   });
 
-  it('허용되지 않은 도메인·429를 안내한다', async () => {
-    let code = 'EMAIL_DOMAIN_NOT_ALLOWED';
-    mockApi({
+  it('gmail 같은 일반 메일도 가입 요청을 보내고, 429를 안내한다', async () => {
+    let limited = false;
+    const { requests } = mockApi({
       ...noRefresh,
       'POST /auth/signup': () =>
-        code === 'RATE_LIMITED'
-          ? apiError(429, 'RATE_LIMITED', 'x')
-          : apiError(400, code, 'x'),
+        limited ? apiError(429, 'RATE_LIMITED', 'x') : json(202),
     });
     const user = userEvent.setup();
     renderRoute('/signup');
-    await user.type(await screen.findByLabelText('세종대 메일'), 'a@gmail.com');
+    await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
     await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
     await user.click(screen.getByRole('button', { name: '가입하기' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '세종대학교 메일',
+    expect(
+      await screen.findByRole('heading', { name: '메일을 확인하세요' }),
+    ).toBeInTheDocument();
+    expect(requests.find((r) => r.path === '/auth/signup')?.body).toMatchObject(
+      { email: 'a@gmail.com' },
     );
-    code = 'RATE_LIMITED';
+  });
+
+  it('가입 429를 안내한다', async () => {
+    mockApi({
+      ...noRefresh,
+      'POST /auth/signup': () => apiError(429, 'RATE_LIMITED', 'x'),
+    });
+    const user = userEvent.setup();
+    renderRoute('/signup');
+    await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
+    await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
     await user.click(screen.getByRole('button', { name: '가입하기' }));
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -153,7 +166,7 @@ describe('로그인', () => {
     });
     const user = userEvent.setup();
     renderRoute('/login');
-    await user.type(await screen.findByLabelText('세종대 메일'), 'a@sju.ac.kr');
+    await user.type(await screen.findByLabelText('이메일'), 'a@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'whatever-pw-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
     await user.click(
@@ -181,7 +194,7 @@ describe('로그인', () => {
     const user = userEvent.setup();
     renderRoute('/login');
     await user.type(
-      await screen.findByLabelText('세종대 메일'),
+      await screen.findByLabelText('이메일'),
       'student@sju.ac.kr',
     );
     await user.type(screen.getByLabelText('비밀번호'), 'whatever-pw-1');
@@ -207,7 +220,7 @@ describe('로그인', () => {
     });
     const user = userEvent.setup();
     renderRoute('/login');
-    await user.type(await screen.findByLabelText('세종대 메일'), 'a@sju.ac.kr');
+    await user.type(await screen.findByLabelText('이메일'), 'a@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'pw');
     await user.click(screen.getByRole('button', { name: '로그인' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('맞지 않습니다');

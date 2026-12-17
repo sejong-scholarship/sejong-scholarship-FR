@@ -6,6 +6,9 @@ import {
   useForm,
   useWatch,
 } from 'react-hook-form';
+import { Navigate, useLocation, useNavigate } from 'react-router';
+import { isNotVerifiedError } from '../api/studentVerification';
+import { applyPrefill, readPrefill } from '../profile/prefill';
 import { fetchProfile, profileKey, saveProfile } from '../api/profile';
 import {
   buttonClass,
@@ -102,8 +105,11 @@ function ProfileForm({
   initial,
   server,
   userId,
+  prefillNotice,
 }: {
   initial: ProfileFormValues;
+  /** 포털 인증 직후 미리 채운 값이 있을 때의 안내 */
+  prefillNotice?: string;
   /** 서버에 저장돼 있는 원본 (폼에 없는 필드를 보존하려고 병합에 쓴다) */
   server: Profile | null;
   userId: string;
@@ -116,7 +122,9 @@ function ProfileForm({
   const terms = useFieldArray({ control, name: 'terms' });
   const receipts = useFieldArray({ control, name: 'receipts' });
   const watchedTerms = useWatch({ control, name: 'terms' });
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = useState<string | undefined>(prefillNotice);
+  const navigate = useNavigate();
+  const { refreshUser } = useAuth();
   const [storageBlocked, setStorageBlocked] = useState(false);
 
   const mutation = useMutation({
@@ -143,6 +151,15 @@ function ProfileForm({
       await mutation.mutateAsync(toProfilePayload(values, server));
       setNotice('프로필을 저장했습니다.');
     } catch (err) {
+      if (isNotVerifiedError(err)) {
+        // 서버가 아직 인증 전이라고 하면 인증 화면으로 안내한다
+        void refreshUser().catch(() => undefined);
+        void navigate('/verify-student', {
+          replace: true,
+          state: { needed: true },
+        });
+        return;
+      }
       setNotice(
         err instanceof Error && err.message
           ? `저장하지 못했습니다: ${err.message}`
@@ -678,11 +695,26 @@ function ProfileForm({
 }
 
 // PRD-004 프로필 입력. 소득분위·특수자격은 브라우저에만 저장하고 서버로 보내지 않는다.
+function prefillMessage(
+  prefill: ReturnType<typeof readPrefill>,
+): string | undefined {
+  if (!prefill) return undefined;
+  const known = prefill.departments.length > 0;
+  return known
+    ? '포털 인증 정보로 학과·학년·재학 상태를 미리 채웠습니다. 확인한 뒤 "저장"을 눌러야 서버에 저장됩니다.'
+    : '포털에서 학과를 찾지 못했습니다. 주전공을 직접 선택하고, 채워진 나머지 값을 확인한 뒤 "저장"을 누르세요.';
+}
+
 export function ProfilePage() {
   const query = useQuery({ queryKey: profileKey, queryFn: fetchProfile });
   const { user } = useAuth();
   const userId = user?.id ?? '';
   const [clientOnly] = useState(() => loadClientOnly(userId));
+  const location = useLocation();
+  // 포털 인증 직후 라우터 state로 온 값. 처음 한 번만 읽는다.
+  const [prefill] = useState(() => readPrefill(location.state));
+  if (isNotVerifiedError(query.error))
+    return <Navigate to="/verify-student" replace state={{ needed: true }} />;
   return (
     <section>
       <h1 className="mb-4 text-xl font-bold">프로필</h1>
@@ -695,7 +727,11 @@ export function ProfilePage() {
       )}
       {query.isSuccess && (
         <ProfileForm
-          initial={toFormValues(query.data, clientOnly)}
+          initial={(() => {
+            const base = toFormValues(query.data, clientOnly);
+            return prefill ? applyPrefill(base, prefill) : base;
+          })()}
+          prefillNotice={prefillMessage(prefill)}
           server={query.data}
           userId={userId}
         />

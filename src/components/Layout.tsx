@@ -32,6 +32,16 @@ function AuthNav() {
   return (
     <div className="ml-auto flex items-center gap-3 text-sm">
       <span aria-label="로그인한 계정">{user?.email}</span>
+      <NavLink
+        to="/verify-student"
+        className={
+          user?.studentVerification
+            ? 'rounded bg-green-100 px-2 py-0.5 text-green-900'
+            : 'rounded bg-amber-100 px-2 py-0.5 text-amber-900'
+        }
+      >
+        {user?.studentVerification ? '재학생 인증됨' : '재학생 인증 필요'}
+      </NavLink>
       <button
         type="button"
         onClick={() => void logout().then(() => navigate('/'))}
