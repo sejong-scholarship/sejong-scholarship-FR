@@ -3,7 +3,11 @@ import { useJudgment, useJudgments } from '../api/judgments';
 import { useAuth } from '../auth/AuthContext';
 import { loadClientOnly } from '../profile/client-only';
 import type { ClientOnly } from '../profile/types';
-import { composeJudgment, type ComposedJudgment } from './compose';
+import {
+  composeJudgment,
+  type ComposedJudgment,
+  type ComposedSummary,
+} from './compose';
 
 /** 로그인한 사용자의 브라우저 전용 값. 화면이 열릴 때 한 번 읽는다 (서버로 보내지 않는다). */
 function useClientOnly(userId: string | undefined): ClientOnly {
@@ -22,7 +26,7 @@ export type JudgmentsView<T> =
 
 /** JDG-1 + 브라우저 합성. 응답이 크므로 결과를 메모이즈한다. */
 export function useComposedJudgments(): JudgmentsView<
-  Map<string, ComposedJudgment>
+  Map<string, ComposedSummary>
 > {
   const { status, user } = useAuth();
   const query = useJudgments(status === 'authenticated');

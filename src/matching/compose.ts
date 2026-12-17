@@ -4,15 +4,40 @@ import type { ClientOnly } from '../profile/types';
 // 서버 판정(JDG-1·2) + 브라우저 전용 값(소득분위·특수자격) → 최종 판정 (스키마 §6).
 // 순수 함수: 네트워크·저장소를 쓰지 않는다. 브라우저 전용 값은 이 함수 안에서만 쓰고 밖으로 내보내지 않는다.
 
+/** JDG-2 (조건별 사유·근거 포함) */
 export type Judgment = components['schemas']['JudgmentDto'];
 export type ConditionJudgment = components['schemas']['ConditionJudgmentDto'];
+/** JDG-1 (사유·근거 문장 없는 경량 판정) */
+export type JudgmentSummary = components['schemas']['JudgmentSummaryDto'];
 export type ConditionState = ConditionJudgment['state'];
 export type FinalResult = 'eligible' | 'check_needed' | 'ineligible';
 
-export type ComposedJudgment = Omit<Judgment, 'result' | 'byTrack'> & {
+/** 합성에 필요한 최소 조건 행. JDG-1·JDG-2 둘 다 이 모양을 만족한다. */
+export type ConditionRow = Pick<
+  ConditionJudgment,
+  'path' | 'type' | 'state' | 'criteria'
+> & {
+  reason?: string;
+};
+type TrackRow = { track: number; name?: string; result: Judgment['result'] };
+type JudgmentBase<C extends ConditionRow> = {
+  result: Judgment['result'];
+  conditions: C[];
+  byTrack?: TrackRow[];
+};
+
+export type Composed<T extends JudgmentBase<ConditionRow>> = Omit<
+  T,
+  'result' | 'byTrack'
+> & {
   result: FinalResult;
   byTrack?: { track: number; name?: string; result: FinalResult }[];
 };
+export type ComposedJudgment = Composed<Judgment>;
+export type ComposedSummary = Composed<JudgmentSummary>;
+
+const unparsedCountOf = (j: Judgment | JudgmentSummary): number =>
+  'unparsedCount' in j ? j.unparsedCount : j.unparsed.length;
 
 const MEMBER = /^(.*)\.any_of\[(\d+)\]\[(\d+)\]$/;
 
@@ -104,10 +129,7 @@ function resolveSpecial(
   };
 }
 
-function resolveCondition(
-  c: ConditionJudgment,
-  co: ClientOnly,
-): ConditionJudgment {
+function resolveCondition<C extends ConditionRow>(c: C, co: ClientOnly): C {
   if (c.state !== 'client_side') return c;
   const o =
     c.type === 'income'
@@ -122,10 +144,10 @@ function resolveCondition(
 }
 
 /** 조건 행(묶음 행 + 멤버 행 포함)을 브라우저 값으로 다시 판정한다. */
-export function resolveConditions(
-  conditions: readonly ConditionJudgment[],
+export function resolveConditions<C extends ConditionRow>(
+  conditions: readonly C[],
   co: ClientOnly,
-): ConditionJudgment[] {
+): C[] {
   const resolved = conditions.map((c) => resolveCondition(c, co));
   // any_of 묶음 재집계: 멤버 행을 그룹(AND) → 묶음(OR)으로 합친다
   return resolved.map((c) => {
@@ -152,24 +174,41 @@ function anyOfReason(state: ConditionState): string {
 }
 
 /** 최상위 조건 상태 (멤버 행 제외) */
-const topLevel = (cs: readonly ConditionJudgment[]) =>
+const topLevel = (cs: readonly ConditionRow[]) =>
   cs.filter((c) => !MEMBER.test(c.path));
 
-export function composeJudgment(j: Judgment, co: ClientOnly): ComposedJudgment {
-  const hasClientSide = j.conditions.some((c) => c.state === 'client_side');
+const RANK: Record<FinalResult, number> = {
+  ineligible: 0,
+  check_needed: 1,
+  eligible: 2,
+};
+
+export function composeJudgment(j: Judgment, co: ClientOnly): ComposedJudgment;
+export function composeJudgment(
+  j: JudgmentSummary,
+  co: ClientOnly,
+): ComposedSummary;
+export function composeJudgment(
+  j: Judgment | JudgmentSummary,
+  co: ClientOnly,
+): ComposedJudgment | ComposedSummary {
+  const unparsed = unparsedCountOf(j);
   // 서버가 이미 지원 불가면 브라우저 판정이 필요 없다
-  const conditions =
-    j.result === 'ineligible' || !hasClientSide
+  // any_of는 묶음 행의 상태를 믿지 않고 항상 멤버 행으로 다시 계산한다
+  const conditions: ConditionRow[] =
+    j.result === 'ineligible'
       ? j.conditions
       : resolveConditions(j.conditions, co);
 
   const toFinal = (r: Judgment['result']): FinalResult => {
     if (r === 'ineligible') return 'ineligible';
-    if (r !== 'needs_client') return r;
-    return finalResult(
+    const recomputed = finalResult(
       topLevel(conditions).map((c) => c.state),
-      j.unparsed.length > 0,
+      unparsed > 0,
     );
+    if (r === 'needs_client') return recomputed;
+    // 서버가 정한 결과(중복수혜 확인 필요 등)보다 좋게 바꾸지 않는다
+    return RANK[recomputed] < RANK[r] ? recomputed : r;
   };
   const { byTrack, ...rest } = j;
   return {
@@ -179,7 +218,7 @@ export function composeJudgment(j: Judgment, co: ClientOnly): ComposedJudgment {
     ...(byTrack && {
       byTrack: byTrack.map((t) => ({ ...t, result: toFinal(t.result) })),
     }),
-  };
+  } as ComposedJudgment | ComposedSummary;
 }
 
 export const RESULT_LABELS: Record<FinalResult, string> = {

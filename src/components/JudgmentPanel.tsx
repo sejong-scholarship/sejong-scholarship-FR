@@ -88,6 +88,10 @@ export function JudgmentPanel({ judgment, found, onJump }: Props) {
         {judgment.deadlinePassed && <JudgmentBadge result={judgment.result} />}
       </div>
 
+      {judgment.resultReason && (
+        <p className="text-sm text-yellow-800">{judgment.resultReason}</p>
+      )}
+
       {judgment.byTrack && judgment.byTrack.length > 0 && (
         <ul className="text-sm">
           {judgment.byTrack.map((t) => (

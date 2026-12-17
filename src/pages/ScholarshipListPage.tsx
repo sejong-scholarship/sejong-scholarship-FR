@@ -12,7 +12,7 @@ import {
 import { inputClass, subButtonClass } from '../components/Field';
 import { JudgmentBadge } from '../components/JudgmentBadge';
 import { useComposedJudgments } from '../matching/hooks';
-import type { ComposedJudgment, FinalResult } from '../matching/compose';
+import type { ComposedSummary, FinalResult } from '../matching/compose';
 import { EmptyState, ErrorState, LoadingState } from '../components/status';
 
 const PAGE_SIZE = 20;
@@ -287,7 +287,7 @@ export function ScholarshipListPage() {
   );
 }
 
-function Badge({ j }: { j: ComposedJudgment | undefined }) {
+function Badge({ j }: { j: ComposedSummary | undefined }) {
   if (!j) return null;
   return <JudgmentBadge result={j.result} closed={j.deadlinePassed} />;
 }

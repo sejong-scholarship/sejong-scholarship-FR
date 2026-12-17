@@ -36,6 +36,16 @@ const j = (id: string, result: string, over = {}) => ({
   deadlinePassed: false,
   ...over,
 });
+// JDG-1 경량 판정: 사유·근거 문장 없이 개수만
+const sm = (id: string, result: string, over = {}) => ({
+  scholarshipId: id,
+  result,
+  conditions: [],
+  selfChecksCount: 0,
+  unparsedCount: 0,
+  deadlinePassed: false,
+  ...over,
+});
 const incomeRow = {
   path: 'conditions[1]',
   type: 'income',
@@ -44,13 +54,14 @@ const incomeRow = {
   evidence: { quote: '소득분위 5구간 이하' },
   criteria: { basis: 'kosaf_bracket', max: 5 },
 };
+const { reason: _r, evidence: _e, ...incomeLite } = incomeRow;
 const judgmentList = {
   profileUpdatedAt: '2026-12-17T00:00:00.000Z',
   items: [
-    j(A.id, 'eligible'),
-    j(B.id, 'check_needed'),
-    j(C.id, 'ineligible'),
-    j(D.id, 'needs_client', { conditions: [incomeRow] }),
+    sm(A.id, 'eligible'),
+    sm(B.id, 'check_needed'),
+    sm(C.id, 'ineligible'),
+    sm(D.id, 'needs_client', { conditions: [incomeLite] }),
   ],
 };
 
@@ -64,6 +75,17 @@ function api(extra: Record<string, (r: MockRequest) => Response> = {}) {
 }
 
 describe('목록 맞춤 판정', () => {
+  it('JDG-1만 쓰고 공고별 JDG-2는 부르지 않는다', async () => {
+    const { requests } = api();
+    renderRoute('/');
+    await screen.findByText('지원가능장학');
+    expect(
+      requests
+        .filter((r) => r.path.startsWith('/me/judgments'))
+        .map((r) => r.path),
+    ).toEqual(['/me/judgments']);
+  });
+
   it('배지를 보여주고 기본은 지원 가능 + 확인 필요만 보여준다', async () => {
     api();
     renderRoute('/');
@@ -124,7 +146,7 @@ describe('목록 맞춤 판정', () => {
       'GET /me/judgments': () =>
         json(200, {
           ...judgmentList,
-          items: [j(A.id, 'eligible', { deadlinePassed: true })],
+          items: [sm(A.id, 'eligible', { deadlinePassed: true })],
         }),
     });
     renderRoute('/');
@@ -137,7 +159,7 @@ describe('목록 맞춤 판정', () => {
       ...loggedInHandlers(),
       'GET /scholarships': list([C]),
       'GET /me/judgments': () =>
-        json(200, { ...judgmentList, items: [j(C.id, 'ineligible')] }),
+        json(200, { ...judgmentList, items: [sm(C.id, 'ineligible')] }),
     });
     const user = userEvent.setup();
     renderRoute('/');

@@ -134,6 +134,38 @@ describe('any_of 묶음', () => {
   });
 });
 
+describe('any_of 항상 재합성', () => {
+  it('묶음 행이 client_side여도 멤버가 unknown이면 unknown으로 다시 계산한다', () => {
+    const bundle = row({
+      path: 'conditions[0]',
+      type: 'any_of',
+      state: 'client_side',
+    });
+    const m0 = row({ path: 'conditions[0].any_of[0][0]', state: 'unknown' });
+    const m1 = row({ path: 'conditions[0].any_of[1][0]', state: 'unmet' });
+    const r = run([bundle, m0, m1], {});
+    expect(r.conditions[0]?.state).toBe('unknown');
+    expect(r.result).toBe('check_needed');
+  });
+  it('서버가 check_needed로 준 묶음도 멤버 기준으로 다시 계산한다 (모두 unmet이면 지원 불가)', () => {
+    const bundle = row({
+      path: 'conditions[0]',
+      type: 'any_of',
+      state: 'unknown',
+    });
+    const m0 = row({ path: 'conditions[0].any_of[0][0]', state: 'unmet' });
+    const m1 = row({ path: 'conditions[0].any_of[1][0]', state: 'unmet' });
+    expect(run([bundle, m0, m1], {}, { result: 'check_needed' }).result).toBe(
+      'ineligible',
+    );
+  });
+  it('서버의 check_needed(중복수혜 확인 등)를 더 좋게 바꾸지 않는다', () => {
+    expect(run([row({})], {}, { result: 'check_needed' }).result).toBe(
+      'check_needed',
+    );
+  });
+});
+
 describe('서버 결과 유지', () => {
   it('서버가 지원 불가면 브라우저 값과 상관없이 유지한다', () => {
     const r = run(
