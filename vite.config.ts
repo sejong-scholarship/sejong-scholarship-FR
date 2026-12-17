@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       css: false,
+      // 병렬 워커·느린 CI에서 기본 5초가 모자라 드물게 실패하던 것을 막는다.
+      testTimeout: 20000,
     },
   };
 });

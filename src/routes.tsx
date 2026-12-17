@@ -1,14 +1,19 @@
 import type { RouteObject } from 'react-router';
+import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
 import { RouteError } from './components/RouteError';
 import { AdminCollectionPage } from './pages/admin/AdminCollectionPage';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { AdminLayout } from './pages/admin/AdminLayout';
+import { AdminNoticeDetailPage } from './pages/admin/AdminNoticeDetailPage';
 import { AdminReviewPage } from './pages/admin/AdminReviewPage';
 import { AdminScholarshipNewPage } from './pages/admin/AdminScholarshipNewPage';
 import { CalendarPage } from './pages/CalendarPage';
+import { LoginPage } from './pages/auth/LoginPage';
+import { SignupPage } from './pages/auth/SignupPage';
+import { VerifyEmailPage } from './pages/auth/VerifyEmailPage';
+import { LazyProfilePage } from './pages/LazyProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { ProfilePage } from './pages/ProfilePage';
 import { ScholarshipDetailPage } from './pages/ScholarshipDetailPage';
 import { ScholarshipListPage } from './pages/ScholarshipListPage';
 
@@ -20,7 +25,18 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <ScholarshipListPage /> },
       { path: 'scholarships/:id', element: <ScholarshipDetailPage /> },
-      { path: 'profile', element: <ProfilePage /> },
+      { path: 'signup', element: <SignupPage /> },
+      { path: 'login', element: <LoginPage /> },
+      { path: 'verify-email', element: <VerifyEmailPage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            path: 'profile',
+            element: <LazyProfilePage />,
+          },
+        ],
+      },
       { path: 'calendar', element: <CalendarPage /> },
       {
         path: 'admin',
@@ -30,6 +46,7 @@ export const routes: RouteObject[] = [
           { path: 'collection', element: <AdminCollectionPage /> },
           { path: 'scholarships/new', element: <AdminScholarshipNewPage /> },
           { path: 'review', element: <AdminReviewPage /> },
+          { path: 'review/:id', element: <AdminNoticeDetailPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
