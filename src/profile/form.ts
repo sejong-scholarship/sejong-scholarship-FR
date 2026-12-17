@@ -92,7 +92,19 @@ function region(sido: string, sigungu: string): Region | undefined {
   return g === '' ? { sido } : { sido, sigungu: g };
 }
 
-function toTerm(r: TermFormRow): TermGrade {
+const termKey = (t: { year: number; semester: number; regular: boolean }) =>
+  `${t.year}:${t.semester}:${t.regular}`;
+
+/** 폼이 직접 다루는 학기 필드. 나머지(percentile 등)는 서버 원본에서 이어받는다. */
+const FORM_TERM_KEYS = ['gpa', 'credits', 'graded_credits'] as const;
+
+function toTerm(r: TermFormRow, original?: TermGrade): TermGrade {
+  const kept: Partial<TermGrade> = { ...original };
+  FORM_TERM_KEYS.forEach((k) => delete kept[k]);
+  return { ...kept, ...toTermFields(r) };
+}
+
+function toTermFields(r: TermFormRow): TermGrade {
   const base = {
     year: Number(r.year),
     semester: Number(r.semester) as 1 | 2,
@@ -110,7 +122,23 @@ function toTerm(r: TermFormRow): TermGrade {
   };
 }
 
-function toReceipt(r: ReceiptFormRow): Receipt {
+const receiptKey = (r: {
+  name: string;
+  scholarship_id?: string;
+  term: { year: number; semester: number };
+}) =>
+  `${r.name.trim()}|${r.scholarship_id?.trim() ?? ''}|${r.term.year}:${r.term.semester}`;
+
+/** 폼이 직접 다루는 수혜 필드. 나머지(coverage_ratio 등)는 서버 원본에서 이어받는다. */
+const FORM_RECEIPT_KEYS = ['amount_krw'] as const;
+
+function toReceipt(r: ReceiptFormRow, original?: Receipt): Receipt {
+  const kept: Partial<Receipt> = { ...original };
+  FORM_RECEIPT_KEYS.forEach((k) => delete kept[k]);
+  return { ...kept, ...toReceiptFields(r) };
+}
+
+function toReceiptFields(r: ReceiptFormRow): Receipt {
   return {
     name: r.name.trim(),
     ...(r.scholarship_id.trim() && { scholarship_id: r.scholarship_id.trim() }),
@@ -120,16 +148,47 @@ function toReceipt(r: ReceiptFormRow): Receipt {
   };
 }
 
+/** 같은 키를 가진 원본을 순서대로 하나씩 꺼내 주는 조회기 (중복 키도 안전) */
+function pool<T>(items: T[], keyOf: (t: T) => string) {
+  const map = new Map<string, T[]>();
+  items.forEach((t) => {
+    const k = keyOf(t);
+    map.set(k, [...(map.get(k) ?? []), t]);
+  });
+  return (k: string): T | undefined => map.get(k)?.shift();
+}
+
 /**
  * 폼 값 → 서버로 보낼 프로필. 브라우저 전용 값(소득분위 등)은 여기서 절대 만들지 않는다.
+ * `original`(서버에서 받은 프로필)이 있으면 폼에 없는 필드(학기별 percentile,
+ * cumulative.percentile, 수혜 coverage_ratio)를 같은 학기·수혜 행에서 이어받는다.
  */
-export function toProfilePayload(v: ProfileFormValues): Profile {
+export function toProfilePayload(
+  v: ProfileFormValues,
+  original?: Profile | null,
+): Profile {
+  const takeTerm = pool(original?.terms ?? [], termKey);
+  const takeReceipt = pool(original?.receipts ?? [], receiptKey);
   const profile: Profile = {
     enrollment_status: v.enrollment_status as Profile['enrollment_status'],
     grade_level: Number(v.grade_level),
     departments: v.departments.map((d) => d.code).filter((c) => c !== ''),
-    terms: v.terms.map(toTerm),
-    receipts: v.receipts.map(toReceipt),
+    terms: v.terms.map((r) =>
+      toTerm(
+        r,
+        takeTerm(
+          termKey({
+            year: Number(r.year),
+            semester: Number(r.semester),
+            regular: r.regular,
+          }),
+        ),
+      ),
+    ),
+    receipts: v.receipts.map((r) => {
+      const next = toReceiptFields(r);
+      return toReceipt(r, takeReceipt(receiptKey(next)));
+    }),
   };
   const set = <K extends keyof Profile>(k: K, val: Profile[K] | undefined) => {
     if (val !== undefined) profile[k] = val;
@@ -143,7 +202,12 @@ export function toProfilePayload(v: ProfileFormValues): Profile {
   set('high_school_region', region(v.hs_sido, v.hs_sigungu));
   set('tuition_krw', num(v.tuition_krw));
   const gpa = num(v.cumulative_gpa);
-  if (gpa !== undefined) profile.cumulative = { gpa };
+  const percentile = original?.cumulative?.percentile;
+  if (gpa !== undefined || percentile !== undefined)
+    profile.cumulative = {
+      ...(gpa !== undefined && { gpa }),
+      ...(percentile !== undefined && { percentile }),
+    };
   return profile;
 }
 
