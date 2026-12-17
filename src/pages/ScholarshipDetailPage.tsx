@@ -1,3 +1,4 @@
+import { useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   APPLY_ROUTE_LABELS,
@@ -6,13 +7,46 @@ import {
   useScholarship,
 } from '../api/scholarships';
 import { ApiError } from '../api/client';
+import { JudgmentPanel } from '../components/JudgmentPanel';
 import { SafeLink } from '../components/SafeLink';
+import { useComposedJudgment } from '../matching/hooks';
+import { findQuote, splitBody, type Range } from '../matching/highlight';
 import { EmptyState, ErrorState, LoadingState } from '../components/status';
 
-// PRD-005 공고 상세. 조건·근거 문장·판정은 3주차에 붙인다.
+// PRD-005 공고 상세: 조건별 판정 + 원문 근거 문장 하이라이트
 export function ScholarshipDetailPage() {
   const { id } = useParams();
   const query = useScholarship(id);
+  const judgment = useComposedJudgment(id);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  const bodyText = query.data?.bodyText ?? '';
+  const judged = judgment.status === 'ready' ? judgment.data : null;
+  // 근거 문장 → 본문 위치. 못 찾은 근거는 found에 없으므로 문장만 표시된다.
+  const marks = useMemo(() => {
+    const out: { id: string; range: Range }[] = [];
+    if (!judged) return out;
+    const add = (id: string, quote: string | undefined) => {
+      const range = quote ? findQuote(bodyText, quote) : null;
+      if (range) out.push({ id, range });
+    };
+    judged.conditions.forEach((c, i) => add(`c${i}`, c.evidence?.quote));
+    judged.unparsed.forEach((u, i) => add(`u${i}`, u.evidence?.quote));
+    judged.selfChecks.forEach((u, i) => add(`s${i}`, u.evidence?.quote));
+    return out;
+  }, [judged, bodyText]);
+  const found = useMemo(() => new Set(marks.map((m) => m.id)), [marks]);
+  const segments = useMemo(() => splitBody(bodyText, marks), [bodyText, marks]);
+
+  const jump = (evId: string) => {
+    const el = bodyRef.current?.querySelector<HTMLElement>(
+      `mark[data-ev~="${evId}"]`,
+    );
+    if (!el) return;
+    if (typeof el.scrollIntoView === 'function')
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.focus({ preventScroll: true });
+  };
 
   let body;
   if (query.isPending) body = <LoadingState />;
@@ -61,7 +95,26 @@ export function ScholarshipDetailPage() {
         )}
         <div>
           <h3 className="font-medium">공고 본문</h3>
-          <p className="whitespace-pre-wrap text-sm">{s.bodyText}</p>
+          <div
+            ref={bodyRef}
+            className="whitespace-pre-wrap text-sm"
+            data-testid="notice-body"
+          >
+            {segments.map((seg, i) =>
+              seg.ids.length > 0 ? (
+                <mark
+                  key={i}
+                  tabIndex={-1}
+                  data-ev={seg.ids.join(' ')}
+                  className="bg-yellow-200 focus:outline focus:outline-2 focus:outline-blue-500"
+                >
+                  {seg.text}
+                </mark>
+              ) : (
+                <span key={i}>{seg.text}</span>
+              ),
+            )}
+          </div>
         </div>
         {s.attachments.length > 0 && (
           <div>
@@ -75,9 +128,7 @@ export function ScholarshipDetailPage() {
             </ul>
           </div>
         )}
-        <p className="rounded bg-gray-100 p-2 text-sm text-gray-600">
-          지원 가능 여부 판정과 조건·근거는 곧 추가됩니다.
-        </p>
+        <JudgmentSection judgment={judgment} found={found} onJump={jump} />
       </article>
     );
   }
@@ -86,6 +137,53 @@ export function ScholarshipDetailPage() {
     <section>
       <h1 className="mb-4 text-xl font-bold">공고 상세</h1>
       {body}
+    </section>
+  );
+}
+
+type SectionProps = {
+  judgment: ReturnType<typeof useComposedJudgment>;
+  found: ReadonlySet<string>;
+  onJump: (evId: string) => void;
+};
+
+function JudgmentSection({ judgment, found, onJump }: SectionProps) {
+  let content;
+  if (judgment.status === 'loading')
+    content = <LoadingState label="판정 계산 중…" />;
+  else if (judgment.status === 'error')
+    content = (
+      <ErrorState
+        message="맞춤 판정을 불러오지 못했습니다."
+        onRetry={judgment.retry}
+      />
+    );
+  else if (judgment.status === 'anonymous')
+    content = (
+      <p role="note" className="rounded bg-blue-50 p-3 text-sm text-blue-900">
+        <Link to="/login" className="underline">
+          로그인하고
+        </Link>
+        프로필을 입력하면 조건별 맞춤 판정을 볼 수 있습니다.
+      </p>
+    );
+  else if (judgment.status === 'no-profile')
+    content = (
+      <p role="note" className="rounded bg-blue-50 p-3 text-sm text-blue-900">
+        <Link to="/profile" className="underline">
+          프로필을 입력
+        </Link>
+        하면 조건별 맞춤 판정을 볼 수 있습니다.
+      </p>
+    );
+  else if (judgment.status === 'ready')
+    content = (
+      <JudgmentPanel judgment={judgment.data} found={found} onJump={onJump} />
+    );
+  return (
+    <section aria-label="맞춤 판정">
+      <h3 className="mb-2 font-medium">맞춤 판정</h3>
+      {content}
     </section>
   );
 }

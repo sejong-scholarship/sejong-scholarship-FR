@@ -17,8 +17,10 @@ import { ErrorState, LoadingState } from '../components/status';
 import { termDisplayName } from '../profile/grades';
 import { DEPARTMENTS } from '../profile/departments';
 import { useAuth } from '../auth/AuthContext';
+import { judgmentsKey } from '../api/judgments';
 import { loadClientOnly, saveClientOnly } from '../profile/client-only';
 import {
+  findDuplicateRegularTerm,
   toClientOnly,
   toFormValues,
   toProfilePayload,
@@ -119,11 +121,22 @@ function ProfileForm({
 
   const mutation = useMutation({
     mutationFn: saveProfile,
-    onSuccess: (saved) => queryClient.setQueryData(profileKey, saved),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(profileKey, saved);
+      // 프로필이 바뀌면 맞춤 판정을 다시 계산한다
+      void queryClient.invalidateQueries({ queryKey: judgmentsKey });
+    },
   });
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(undefined);
+    const dup = findDuplicateRegularTerm(values.terms);
+    if (dup) {
+      setNotice(
+        `${dup.year}학년도 ${dup.semester}학기 정규학기가 중복되었습니다. 계절학기라면 "정규학기" 체크를 해제하세요.`,
+      );
+      return;
+    }
     // 브라우저 전용 값은 서버 요청과 따로, 이 브라우저에만 저장한다.
     setStorageBlocked(!saveClientOnly(userId, toClientOnly(values)));
     try {
@@ -624,11 +637,25 @@ function ProfileForm({
                   <input
                     type="checkbox"
                     value={k}
-                    {...register('special_status')}
+                    {...register('special_status', {
+                      onChange: () =>
+                        form.setValue('special_status_none', false),
+                    })}
                   />{' '}
                   {label}
                 </label>
               ))}
+              <label className="text-sm">
+                <input
+                  type="checkbox"
+                  {...register('special_status_none', {
+                    onChange: (e: { target: { checked: boolean } }) => {
+                      if (e.target.checked) form.setValue('special_status', []);
+                    },
+                  })}
+                />{' '}
+                해당 없음
+              </label>
             </div>
           </div>
         </fieldset>
