@@ -280,15 +280,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/session": {
+    "/me/calendar.ics": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** ADM-1 관리자 키 확인 */
-        get: operations["AdminSessionController_check"];
+        get?: never;
+        put?: never;
+        /**
+         * CAL-1 선택한 공고의 마감 일정을 .ics 파일로
+         * @description 게시된 공고만 넣고 나머지 id 는 조용히 건너뛴다 (건너뛴 수는 `X-Skipped-Count` 헤더). 공고 하나 = 일정 단계(`end` 있는 것)마다 VEVENT 하나, 마감 단계에만 알림 2개(3일 전·당일 09:00 KST). 소득분위·특수자격 판정은 서버가 모르므로 id 목록은 FR 이 최종 판정으로 고른다.
+         */
+        post: operations["CalendarController_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ADM-0 관리자 로그인 (아이디·비밀번호 → 관리자 JWT) */
+        post: operations["AdminAuthController_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ADM-0b 로그인한 관리자 확인 */
+        get: operations["AdminAuthController_me"];
         put?: never;
         post?: never;
         delete?: never;
@@ -780,6 +817,28 @@ export interface components {
             duplicate: components["schemas"]["DuplicateDto"];
             deadlinePassed: boolean;
         };
+        ExportCalendarDto: {
+            /** @description .ics 에 넣을 공고 id (notices.id). 중복은 하나로 본다. 게시되지 않았거나 없는 id 는 조용히 건너뛴다. */
+            scholarshipIds: string[];
+        };
+        AdminLoginDto: {
+            username: string;
+            /** Format: password */
+            password: string;
+        };
+        AdminLoginResponseDto: {
+            /** @description 관리자 JWT (HS256, aud=admin, 8시간) */
+            accessToken: string;
+            /**
+             * @description 초
+             * @example 28800
+             */
+            expiresIn: number;
+            username: string;
+        };
+        AdminMeDto: {
+            username: string;
+        };
         CollectionOptionsDto: {
             /** @description 목록 페이지 수 */
             maxPages?: number;
@@ -799,7 +858,10 @@ export interface components {
              * @enum {string}
              */
             source: "sejong_board" | "kosaf_api";
-            /** @description 요청한 관리자 이름 (자유 입력) */
+            /**
+             * @deprecated
+             * @description 더 이상 쓰지 않음 (무시됨). 요청자는 로그인한 관리자 아이디로 기록된다
+             */
             requestedBy?: string;
             options?: components["schemas"]["CollectionOptionsDto"];
         };
@@ -1748,7 +1810,124 @@ export interface operations {
             };
         };
     };
-    AdminSessionController_check: {
+    CalendarController_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description text/calendar */
+                Accept?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportCalendarDto"];
+            };
+        };
+        responses: {
+            /** @description iCalendar 파일 (UTF-8) */
+            200: {
+                headers: {
+                    /** @description attachment; filename="sejong-scholarships.ics" */
+                    "Content-Disposition"?: string;
+                    /** @description 게시되지 않았거나 없어서 건너뛴 id 수 */
+                    "X-Skipped-Count"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            /** @description VALIDATION_FAILED (uuid 배열 1~200) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STUDENT_NOT_VERIFIED (재학생 인증 전) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminAuthController_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLoginDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLoginResponseDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description 관리자 설정(env)이 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description RATE_LIMITED — IP당 10분 5회 실패, 전체 10분 50회 실패 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminAuthController_me: {
         parameters: {
             query?: never;
             header?: never;
@@ -1757,14 +1936,24 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 키가 맞음 */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminMeDto"];
+                };
             };
-            /** @description 키가 없거나 틀림 */
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1804,7 +1993,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1845,7 +2043,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1884,7 +2091,16 @@ export interface operations {
                     "application/json": components["schemas"]["CollectionRunDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1914,7 +2130,16 @@ export interface operations {
                     "application/json": components["schemas"]["CollectionRunDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1951,7 +2176,16 @@ export interface operations {
                     "application/json": components["schemas"]["CollectionScheduleDto"][];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 없는 source) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 없는 source) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1994,7 +2228,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 없는 source) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 없는 source) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2038,7 +2281,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2079,7 +2331,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2109,7 +2370,16 @@ export interface operations {
                     "application/json": components["schemas"]["NoticeDetailDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2152,7 +2422,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 리소스 없음) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;

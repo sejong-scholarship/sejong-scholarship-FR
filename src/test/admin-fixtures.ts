@@ -1,7 +1,8 @@
-import { saveAdminKey } from '../admin/admin-key';
+import { startAdminSession } from '../admin/admin-session';
 import type { CollectionRun, CollectionSchedule } from '../api/admin';
 
-export const TEST_ADMIN_KEY = 'test-admin-key';
+export const TEST_ADMIN_TOKEN = 'test-admin-token';
+export const TEST_ADMIN_USERNAME = 'admin';
 
 let seq = 0;
 
@@ -43,7 +44,7 @@ export function makeSchedule(
   };
 }
 
-/** 관리자 키가 이미 입력된 상태로 만든다. */
-export function storeTestAdminKey() {
-  saveAdminKey(TEST_ADMIN_KEY);
+/** 관리자로 이미 로그인한 상태로 만든다. */
+export function storeTestAdminSession() {
+  startAdminSession(TEST_ADMIN_TOKEN, TEST_ADMIN_USERNAME, 28800);
 }

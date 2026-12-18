@@ -1,14 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { storeTestAdminKey } from '../../test/admin-fixtures';
+import { storeTestAdminSession } from '../../test/admin-fixtures';
 import { json, mockApi } from '../../test/mock-api';
 import { renderRoute } from '../../test/render-route';
 
 // 관리자 API는 mockApi로, 라벨링 도구 헬스 확인(/labeling-tool/api/config)만 따로 가로챈다. 네트워크 없음.
 function setup(toolUp: () => Response | Promise<Response>) {
-  storeTestAdminKey();
-  mockApi({ 'GET /admin/session': () => json(204) });
+  storeTestAdminSession();
+  mockApi({});
   const apiFetch = globalThis.fetch;
   const toolCalls: string[] = [];
   vi.stubGlobal(

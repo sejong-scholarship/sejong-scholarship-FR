@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { markSession } from './auth/session';
-import { storeTestAdminKey } from './test/admin-fixtures';
+import { storeTestAdminSession } from './test/admin-fixtures';
 import { apiError, json, mockApi } from './test/mock-api';
 import { renderRoute } from './test/render-route';
 
@@ -14,7 +14,7 @@ describe('라우팅', () => {
   beforeEach(() => {
     markSession();
     // 관리자 화면은 키 확인 뒤에 보이므로 키가 맞는 BE로 둔다.
-    storeTestAdminKey();
+    storeTestAdminSession();
     mockApi({
       'GET /scholarships': () =>
         json(200, { items: [], total: 0, page: 1, limit: 20 }),
@@ -34,7 +34,6 @@ describe('라우팅', () => {
       'GET /me/profile': () => apiError(404, 'NOT_FOUND', '없음'),
       'GET /admin/notices': () =>
         json(200, { items: [], total: 0, page: 1, limit: 20 }),
-      'GET /admin/session': () => json(204),
       'GET /admin/collection-runs': () => json(200, []),
       'GET /admin/collection-schedules': () => json(200, []),
     });

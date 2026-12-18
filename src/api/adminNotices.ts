@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAdminKey } from '../admin/admin-key-context';
+import { useAdminSession } from '../admin/admin-session-context';
 import { apiRequest } from './client';
 import type { components } from './schema';
 
@@ -40,7 +40,7 @@ export const noticeKeys = {
 };
 
 export function useNoticeList(f: NoticeFilters) {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   return useQuery({
     queryKey: noticeKeys.list(f),
     queryFn: ({ signal }) => {
@@ -49,7 +49,7 @@ export function useNoticeList(f: NoticeFilters) {
       if (f.source) q.set('source', f.source);
       if (f.q.trim()) q.set('q', f.q.trim());
       return apiRequest<NoticeList>('GET', `/admin/notices?${q}`, {
-        adminKey,
+        adminToken,
         signal,
       });
     },
@@ -57,20 +57,20 @@ export function useNoticeList(f: NoticeFilters) {
 }
 
 export function useNoticeDetail(id: string) {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   return useQuery({
     queryKey: noticeKeys.detail(id),
     queryFn: ({ signal }) =>
       apiRequest<NoticeDetail>(
         'GET',
         `/admin/notices/${encodeURIComponent(id)}`,
-        { adminKey, signal },
+        { adminToken, signal },
       ),
   });
 }
 
 export function useUpdateNoticeStatus(id: string) {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: { status: 'published' | 'hidden'; reason?: string }) =>
@@ -78,7 +78,7 @@ export function useUpdateNoticeStatus(id: string) {
         'PATCH',
         `/admin/notices/${encodeURIComponent(id)}/status`,
         {
-          adminKey,
+          adminToken,
           body,
         },
       ),
@@ -95,7 +95,7 @@ export type NewNotice = {
 };
 
 export function useCreateNotice() {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (n: NewNotice) => {
@@ -107,7 +107,7 @@ export function useCreateNotice() {
       form.set('bodyText', n.bodyText);
       n.files.forEach((f) => form.append('files', f));
       return apiRequest<NoticeDetail>('POST', '/admin/notices', {
-        adminKey,
+        adminToken,
         body: form,
       });
     },

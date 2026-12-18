@@ -1,79 +1,67 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
-import { AdminKeyContext } from '../../admin/admin-key-context';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import {
-  clearAdminKey,
-  loadAdminKey,
-  saveAdminKey,
-} from '../../admin/admin-key';
-import { adminKeys, checkAdminSession } from '../../api/admin';
-import { ErrorState, LoadingState } from '../../components/status';
-import { AdminKeyForm } from './AdminKeyForm';
+  endAdminSession,
+  expireAdminSession,
+  getAdminSessionState,
+  isSessionValid,
+  subscribeAdminSession,
+} from '../../admin/admin-session';
+import { AdminSessionContext } from '../../admin/admin-session-context';
+import { adminKeys } from '../../api/admin';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? 'font-semibold underline' : 'hover:underline';
 
-// PRD-003 관리자 영역 공통. 관리자 키(ADR-007 임시)를 확인한 뒤에만 하위 화면을 보여준다.
-// 키가 틀리면 BE는 404를 준다 (일반 사용자에게는 관리자 API가 없는 것처럼).
+// PRD-003 관리자 영역 공통. 로그인 세션이 있을 때만 하위 화면을 보여주고,
+// 없거나 만료되면 /admin/login?next=<지금 경로>로 보낸다.
 export function AdminLayout() {
   const queryClient = useQueryClient();
-  const [adminKey, setAdminKey] = useState<string | null>(() => loadAdminKey());
+  const location = useLocation();
+  const { session } = useSyncExternalStore(
+    subscribeAdminSession,
+    getAdminSessionState,
+  );
+  const valid = isSessionValid(session);
+  const expiresAt = session?.expiresAt;
 
-  const session = useQuery({
-    queryKey: adminKeys.session,
-    queryFn: async ({ signal }) => {
-      const ok = await checkAdminSession(adminKey ?? '', signal);
-      if (!ok) clearAdminKey();
-      return ok;
-    },
-    enabled: adminKey !== null,
-    staleTime: Infinity,
-    retry: false,
-  });
+  // 만료 시각이 되면 세션을 푼다
+  useEffect(() => {
+    if (expiresAt === undefined) return;
+    const timer = setTimeout(
+      () => expireAdminSession(),
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
+
+  // 세션이 없어지면 관리자 데이터 캐시를 비운다
+  useEffect(() => {
+    if (!valid) queryClient.removeQueries({ queryKey: adminKeys.all });
+  }, [valid, queryClient]);
 
   const context = useMemo(
     () =>
-      adminKey === null
-        ? null
-        : {
-            adminKey,
-            clearKey: () => {
-              clearAdminKey();
-              queryClient.removeQueries({ queryKey: adminKeys.all });
-              setAdminKey(null);
-            },
-          },
-    [adminKey, queryClient],
+      session && valid
+        ? {
+            username: session.username,
+            accessToken: session.accessToken,
+            logout: endAdminSession,
+          }
+        : null,
+    [session, valid],
   );
 
-  const onVerified = (key: string) => {
-    saveAdminKey(key);
-    queryClient.setQueryData(adminKeys.session, true);
-    setAdminKey(key);
-  };
-
-  if (context === null) return <AdminKeyForm onVerified={onVerified} />;
-  if (session.isPending) return <LoadingState label="관리자 키 확인 중…" />;
-  if (session.isError) {
+  if (!context) {
+    const next = `${location.pathname}${location.search}${location.hash}`;
     return (
-      <ErrorState
-        message="관리자 키를 확인하지 못했습니다. 서버가 켜져 있는지 확인하세요."
-        onRetry={() => void session.refetch()}
-      />
-    );
-  }
-  if (!session.data) {
-    return (
-      <AdminKeyForm
-        onVerified={onVerified}
-        initialError="저장된 관리자 키가 맞지 않습니다. 다시 입력해 주세요."
-      />
+      <Navigate to={`/admin/login?${new URLSearchParams({ next })}`} replace />
     );
   }
 
   return (
-    <AdminKeyContext value={context}>
+    <AdminSessionContext value={context}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="관리자 메뉴" className="flex gap-4 text-sm">
           <NavLink to="/admin" end className={linkClass}>
@@ -92,15 +80,20 @@ export function AdminLayout() {
             정답셋 라벨링
           </NavLink>
         </nav>
-        <button
-          type="button"
-          onClick={context.clearKey}
-          className="rounded border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-100"
-        >
-          키 지우기
-        </button>
+        <div className="flex items-center gap-2 text-sm">
+          <span aria-label="로그인한 관리자" className="text-gray-700">
+            {context.username}
+          </span>
+          <button
+            type="button"
+            onClick={context.logout}
+            className="rounded border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-100"
+          >
+            로그아웃
+          </button>
+        </div>
       </div>
       <Outlet />
-    </AdminKeyContext>
+    </AdminSessionContext>
   );
 }
