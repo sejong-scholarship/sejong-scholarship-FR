@@ -105,8 +105,17 @@ export function endAdminSession(): void {
   publish({ session: null, expired: false });
 }
 
-/** 서버가 401로 거부했거나 만료됨. 로그인 화면이 "다시 로그인하세요"를 보여준다. */
-export function expireAdminSession(): void {
+/**
+ * 서버가 401로 거부했거나 만료됨. 로그인 화면이 "다시 로그인하세요"를 보여준다.
+ * rejectedToken을 주면 지금 세션의 토큰일 때만 끝낸다 — 다시 로그인한 뒤 늦게 도착한
+ * 옛 토큰 요청의 401이 새 세션을 지우지 않게 한다.
+ */
+export function expireAdminSession(rejectedToken?: string): void {
+  if (
+    rejectedToken !== undefined &&
+    getAdminSessionState().session?.accessToken !== rejectedToken
+  )
+    return;
   removeStored();
   publish({ session: null, expired: true });
 }

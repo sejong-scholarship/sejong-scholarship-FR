@@ -30,7 +30,7 @@ export function AdminLayout() {
   useEffect(() => {
     if (expiresAt === undefined) return;
     const timer = setTimeout(
-      expireAdminSession,
+      () => expireAdminSession(),
       Math.max(0, expiresAt - Date.now()),
     );
     return () => clearTimeout(timer);

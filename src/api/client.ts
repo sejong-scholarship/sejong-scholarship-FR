@@ -160,7 +160,8 @@ export async function apiRequestRaw(
     }
   }
   // 관리자 토큰이 거부됨 → 세션을 지우고 로그인 화면으로 보낸다 (AdminLayout이 구독)
-  if (res.status === 401 && options.adminToken) expireAdminSession();
+  if (res.status === 401 && options.adminToken)
+    expireAdminSession(options.adminToken);
   if (!res.ok) throw await toApiError(res);
   return res;
 }
