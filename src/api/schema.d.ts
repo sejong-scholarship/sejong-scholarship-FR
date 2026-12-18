@@ -1993,6 +1993,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
@@ -2027,6 +2036,15 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2073,6 +2091,15 @@ export interface operations {
                     "application/json": components["schemas"]["CollectionRunDto"];
                 };
             };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
@@ -2101,6 +2128,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CollectionRunDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
             /** @description Authorization 헤더 없음 (또는 리소스 없음) */
@@ -2140,7 +2176,16 @@ export interface operations {
                     "application/json": components["schemas"]["CollectionScheduleDto"][];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 없는 source) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 없는 source) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2183,7 +2228,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description 관리자 키가 없거나 틀림 (또는 없는 source) */
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 없는 source) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2220,6 +2274,15 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2268,6 +2331,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
@@ -2296,6 +2368,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoticeDetailDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
             /** @description Authorization 헤더 없음 (또는 리소스 없음) */
@@ -2334,6 +2415,15 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
