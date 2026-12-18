@@ -1,4 +1,5 @@
 import { FormProvider, useForm } from 'react-hook-form';
+import { useAdminSession } from '../../../admin/admin-session-context';
 import {
   type CollectionSource,
   isActive,
@@ -17,20 +18,17 @@ import {
 
 type Props = { source: CollectionSource; label: string };
 
-type FormValues = { requestedBy: string; options: OptionsFormValues };
+type FormValues = { options: OptionsFormValues };
 
 /** 출처 하나: "지금 수집" + 옵션, 진행 중이면 진행 상황·취소 (PRD-003 §3-5) */
 export function SourceCard({ source, label }: Props) {
+  const { username } = useAdminSession();
   const runs = useCollectionRuns(source);
   const create = useCreateCollectionRun();
   const form = useForm<FormValues>({
-    defaultValues: { requestedBy: '', options: emptyOptionsForm },
+    defaultValues: { options: emptyOptionsForm },
   });
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = form;
+  const { handleSubmit } = form;
 
   const list = runs.data ?? [];
   // 목록은 최신순. 409로 받은 기존 실행도 캐시에 들어가 있다.
@@ -42,10 +40,9 @@ export function SourceCard({ source, label }: Props) {
   const headingId = `source-${source}`;
 
   const onSubmit = handleSubmit((values) => {
-    const requestedBy = values.requestedBy.trim();
     create.mutate({
       source,
-      ...(requestedBy ? { requestedBy } : {}),
+      requestedBy: username,
       options: toOptions(values.options),
     });
   });
@@ -84,29 +81,6 @@ export function SourceCard({ source, label }: Props) {
           className="mt-3 space-y-3"
         >
           <OptionsFields idPrefix={`run-${source}`} />
-          <div>
-            <label
-              htmlFor={`run-${source}-requested-by`}
-              className="block text-sm"
-            >
-              요청자 이름 (선택)
-            </label>
-            <input
-              id={`run-${source}-requested-by`}
-              type="text"
-              maxLength={30}
-              className="mt-1 w-48 rounded border border-gray-300 px-2 py-1"
-              aria-invalid={errors.requestedBy ? true : undefined}
-              {...register('requestedBy', {
-                maxLength: { value: 30, message: '30자 이내로 입력하세요.' },
-              })}
-            />
-            {errors.requestedBy && (
-              <p className="mt-1 text-sm text-red-700">
-                {errors.requestedBy.message}
-              </p>
-            )}
-          </div>
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"

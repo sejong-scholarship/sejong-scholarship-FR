@@ -3,20 +3,21 @@ import { apiError, json, mockApi } from '../test/mock-api';
 import { ApiError, apiRequest } from './client';
 
 describe('apiRequest', () => {
-  it('/api 아래로 보내고 관리자 키를 x-admin-token 헤더에 붙인다', async () => {
-    const { requests } = mockApi({ 'GET /admin/session': () => json(204) });
-    await apiRequest('GET', '/admin/session', { adminKey: 'secret-key' });
+  it('/api 아래로 보내고 관리자 토큰을 Authorization Bearer로 붙인다', async () => {
+    const { requests } = mockApi({ 'GET /admin/auth/me': () => json(204) });
+    await apiRequest('GET', '/admin/auth/me', { adminToken: 'secret-token' });
     const req = requests[0];
-    expect(req?.path).toBe('/admin/session');
-    expect(req?.headers.get('x-admin-token')).toBe('secret-key');
+    expect(req?.path).toBe('/admin/auth/me');
+    expect(req?.headers.get('Authorization')).toBe('Bearer secret-token');
+    expect(req?.headers.has('x-admin-token')).toBe(false);
   });
 
-  it('관리자 키를 URL에 넣지 않는다', async () => {
-    const { fetchMock } = mockApi({ 'GET /admin/session': () => json(204) });
-    await apiRequest('GET', '/admin/session', { adminKey: 'secret-key' });
+  it('관리자 토큰을 URL에 넣지 않는다', async () => {
+    const { fetchMock } = mockApi({ 'GET /admin/auth/me': () => json(204) });
+    await apiRequest('GET', '/admin/auth/me', { adminToken: 'secret-token' });
     const url = fetchMock.mock.calls[0]?.[0] as string;
-    expect(url).toBe('/api/admin/session');
-    expect(url).not.toContain('secret-key');
+    expect(url).toBe('/api/admin/auth/me');
+    expect(url).not.toContain('secret-token');
   });
 
   it('JSON 본문을 보낸다', async () => {

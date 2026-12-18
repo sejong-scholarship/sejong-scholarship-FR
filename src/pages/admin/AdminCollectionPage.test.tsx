@@ -5,18 +5,18 @@ import type { CollectionRun } from '../../api/admin';
 import {
   makeRun,
   makeSchedule,
-  storeTestAdminKey,
-  TEST_ADMIN_KEY,
+  storeTestAdminSession,
+  TEST_ADMIN_TOKEN,
+  TEST_ADMIN_USERNAME,
 } from '../../test/admin-fixtures';
 import { apiError, json, mockApi, type MockRequest } from '../../test/mock-api';
 import { renderRoute } from '../../test/render-route';
 
 type Handlers = Parameters<typeof mockApi>[0];
 
-/** 관리자 키가 맞고 실행 기록이 runs인 BE */
+/** 관리자로 로그인했고 실행 기록이 runs인 BE */
 function mockAdminApi(runs: CollectionRun[], extra: Handlers = {}) {
   return mockApi({
-    'GET /admin/session': () => json(204),
     'GET /admin/collection-runs': () => json(200, runs),
     'GET /admin/collection-schedules': () => json(200, [makeSchedule()]),
     ...extra,
@@ -29,7 +29,7 @@ function sourceCard() {
 
 describe('수집 실행 화면', () => {
   beforeEach(() => {
-    storeTestAdminKey();
+    storeTestAdminSession();
   });
 
   it('관리자 메뉴에 수집 링크가 있다', async () => {
@@ -42,7 +42,7 @@ describe('수집 실행 화면', () => {
     );
   });
 
-  it('관리자 요청마다 x-admin-token 헤더를 붙인다', async () => {
+  it('관리자 요청마다 Authorization Bearer 헤더를 붙인다', async () => {
     const { requests } = mockAdminApi([]);
     renderRoute('/admin/collection');
     await screen.findByText('아직 수집 기록이 없습니다');
@@ -54,7 +54,7 @@ describe('수집 실행 화면', () => {
       ]),
     );
     for (const r of adminRequests) {
-      expect(r.headers.get('x-admin-token')).toBe(TEST_ADMIN_KEY);
+      expect(r.headers.get('Authorization')).toBe(`Bearer ${TEST_ADMIN_TOKEN}`);
     }
   });
 
@@ -74,10 +74,6 @@ describe('수집 실행 화면', () => {
     const card = await sourceCard();
     await userEvent.type(within(card).getByLabelText('최대 페이지'), '3');
     await userEvent.click(within(card).getByLabelText('새 글만'));
-    await userEvent.type(
-      within(card).getByLabelText('요청자 이름 (선택)'),
-      '박서현',
-    );
     await userEvent.click(
       within(card).getByRole('button', { name: '지금 수집' }),
     );
@@ -85,7 +81,7 @@ describe('수집 실행 화면', () => {
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]?.body).toEqual({
       source: 'sejong_board',
-      requestedBy: '박서현',
+      requestedBy: TEST_ADMIN_USERNAME,
       options: { maxPages: 3, onlyNew: true, attachments: false },
     });
     const progress = await within(card).findByRole('status', {
@@ -161,7 +157,7 @@ describe('수집 실행 화면', () => {
     const cancelled: string[] = [];
     mockAdminApi([run], {
       'POST /admin/collection-runs/:id/cancel': ({ params, headers }) => {
-        expect(headers.get('x-admin-token')).toBe(TEST_ADMIN_KEY);
+        expect(headers.get('Authorization')).toBe(`Bearer ${TEST_ADMIN_TOKEN}`);
         cancelled.push(params.id ?? '');
         return json(200, {
           ...run,
@@ -298,7 +294,7 @@ describe('수집 실행 화면', () => {
 
 describe('자동 실행 설정', () => {
   beforeEach(() => {
-    storeTestAdminKey();
+    storeTestAdminSession();
   });
 
   async function scheduleForm() {

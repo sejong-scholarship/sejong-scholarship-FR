@@ -85,7 +85,7 @@ uv run python -m sejong_pipeline.label serve --mode pilot --no-browser`}
   );
 }
 
-// 관리자 키 게이트(AdminLayout) 안에서 라벨링 도구를 iframe으로 띄운다.
+// 관리자 로그인 보호(AdminLayout) 안에서 라벨링 도구를 iframe으로 띄운다.
 export function AdminLabelingPage() {
   const health = useQuery({
     queryKey: ['labeling-tool', 'health'],

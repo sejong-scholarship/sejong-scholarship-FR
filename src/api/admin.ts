@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useAdminKey } from '../admin/admin-key-context';
+import { useAdminSession } from '../admin/admin-session-context';
 import { ApiError, apiRequest } from './client';
 import type { components } from './schema';
 
@@ -36,35 +36,20 @@ export const POLL_IDLE_MS = 30_000;
 
 export const adminKeys = {
   all: ['admin'] as const,
-  session: ['admin', 'session'] as const,
   runs: (source: CollectionSource) =>
     ['admin', 'collection-runs', source] as const,
   schedules: ['admin', 'collection-schedules'] as const,
 };
 
-/** ADM-1. 키가 맞으면 true, 404(틀린 키)면 false. 그 밖의 오류는 던진다. */
-export async function checkAdminSession(
-  adminKey: string,
-  signal?: AbortSignal,
-): Promise<boolean> {
-  try {
-    await apiRequest<void>('GET', '/admin/session', { adminKey, signal });
-    return true;
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) return false;
-    throw err;
-  }
-}
-
 export function useCollectionRuns(source: CollectionSource, limit = 20) {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   return useQuery({
     queryKey: adminKeys.runs(source),
     queryFn: ({ signal }) =>
       apiRequest<CollectionRun[]>(
         'GET',
         `/admin/collection-runs?${new URLSearchParams({ source, limit: String(limit) })}`,
-        { adminKey, signal },
+        { adminToken, signal },
       ),
     refetchInterval: (query) =>
       query.state.data?.some(isActive) ? POLL_ACTIVE_MS : POLL_IDLE_MS,
@@ -90,12 +75,12 @@ export function runFromConflict(err: unknown): CollectionRun | null {
 }
 
 export function useCreateCollectionRun() {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: CreateCollectionRun) =>
       apiRequest<CollectionRun>('POST', '/admin/collection-runs', {
-        adminKey,
+        adminToken,
         body,
       }),
     onSuccess: (run) => upsertRun(queryClient, run),
@@ -109,14 +94,14 @@ export function useCreateCollectionRun() {
 }
 
 export function useCancelCollectionRun() {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (run: CollectionRun) =>
       apiRequest<CollectionRun>(
         'POST',
         `/admin/collection-runs/${encodeURIComponent(run.id)}/cancel`,
-        { adminKey },
+        { adminToken },
       ),
     onSuccess: (run) => upsertRun(queryClient, run),
     onSettled: (_data, _err, run) =>
@@ -127,19 +112,19 @@ export function useCancelCollectionRun() {
 }
 
 export function useCollectionSchedules() {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   return useQuery({
     queryKey: adminKeys.schedules,
     queryFn: ({ signal }) =>
       apiRequest<CollectionSchedule[]>('GET', '/admin/collection-schedules', {
-        adminKey,
+        adminToken,
         signal,
       }),
   });
 }
 
 export function useUpdateCollectionSchedule() {
-  const { adminKey } = useAdminKey();
+  const { accessToken: adminToken } = useAdminSession();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -152,7 +137,7 @@ export function useUpdateCollectionSchedule() {
       apiRequest<CollectionSchedule>(
         'PUT',
         `/admin/collection-schedules/${encodeURIComponent(source)}`,
-        { adminKey, body },
+        { adminToken, body },
       ),
     onSuccess: (saved) =>
       queryClient.setQueryData<CollectionSchedule[]>(

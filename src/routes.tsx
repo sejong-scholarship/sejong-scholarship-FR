@@ -7,6 +7,7 @@ import { AdminCollectionPage } from './pages/admin/AdminCollectionPage';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
 import { AdminLabelingPage } from './pages/admin/AdminLabelingPage';
 import { AdminLayout } from './pages/admin/AdminLayout';
+import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminNoticeDetailPage } from './pages/admin/AdminNoticeDetailPage';
 import { AdminReviewPage } from './pages/admin/AdminReviewPage';
 import { AdminScholarshipNewPage } from './pages/admin/AdminScholarshipNewPage';
@@ -47,6 +48,7 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'calendar', element: <CalendarPage /> },
+      { path: 'admin/login', element: <AdminLoginPage /> },
       {
         path: 'admin',
         element: <AdminLayout />,

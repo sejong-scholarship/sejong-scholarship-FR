@@ -1,3 +1,4 @@
+import { expireAdminSession } from '../admin/admin-session';
 import {
   clearSessionFlag,
   getAccessToken,
@@ -9,9 +10,6 @@ import {
 
 /** BE 호출 공통. 개발 서버는 /api를 BE로 프록시한다 (vite.config.ts). */
 export const API_BASE = '/api';
-
-/** 관리자 키 헤더 (ADR-007 임시). BE Swagger 보안 스킴과 같은 이름. */
-export const ADMIN_TOKEN_HEADER = 'x-admin-token';
 
 /**
  * BE 에러. 본문 { statusCode, code, message }를 code·message로 옮긴다.
@@ -52,8 +50,8 @@ async function toApiError(res: Response): Promise<ApiError> {
 type RequestOptions = {
   /** JSON 객체 또는 FormData(multipart). FormData면 Content-Type은 브라우저가 정한다. */
   body?: unknown;
-  /** 관리자 키. 헤더로만 보낸다 (URL·로그에 넣지 않는다). */
-  adminKey?: string;
+  /** 관리자 access token. Authorization 헤더로만 보낸다 (URL·로그에 넣지 않는다). 401이면 관리자 세션을 끝낸다. */
+  adminToken?: string;
   /** true면 access token(Bearer)을 붙이고, 401이면 refresh 한 번 뒤 다시 요청한다. */
   auth?: boolean;
   signal?: AbortSignal;
@@ -119,7 +117,7 @@ export function refreshAccessToken(): Promise<string | null> {
 function send(
   method: string,
   path: string,
-  { body, adminKey, auth, signal, accept }: RequestOptions,
+  { body, adminToken, auth, signal, accept }: RequestOptions,
 ): Promise<Response> {
   const headers: Record<string, string> = {
     Accept: accept ?? 'application/json',
@@ -127,8 +125,7 @@ function send(
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   if (body !== undefined && !isForm)
     headers['Content-Type'] = 'application/json';
-  if (adminKey) headers[ADMIN_TOKEN_HEADER] = adminKey;
-  const token = auth ? getAccessToken() : null;
+  const token = adminToken ?? (auth ? getAccessToken() : null);
   if (token) headers.Authorization = `Bearer ${token}`;
   return fetch(`${API_BASE}${path}`, {
     method,
@@ -162,6 +159,8 @@ export async function apiRequestRaw(
       notifyAuthLost();
     }
   }
+  // 관리자 토큰이 거부됨 → 세션을 지우고 로그인 화면으로 보낸다 (AdminLayout이 구독)
+  if (res.status === 401 && options.adminToken) expireAdminSession();
   if (!res.ok) throw await toApiError(res);
   return res;
 }

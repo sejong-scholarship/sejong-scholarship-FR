@@ -1,7 +1,10 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { storeTestAdminKey, TEST_ADMIN_KEY } from '../../test/admin-fixtures';
+import {
+  storeTestAdminSession,
+  TEST_ADMIN_TOKEN,
+} from '../../test/admin-fixtures';
 import { apiError, json, mockApi } from '../../test/mock-api';
 import { renderRoute } from '../../test/render-route';
 
@@ -23,7 +26,6 @@ const base = {
 
 const common = {
   'POST /auth/refresh': () => apiError(401, 'REFRESH_INVALID', 'x'),
-  'GET /admin/session': () => json(204),
 };
 
 const pdf = (name: string, size = 100) => {
@@ -34,7 +36,7 @@ const pdf = (name: string, size = 100) => {
 
 describe('관리자 공고 수동 등록', () => {
   it('필수 항목이 비면 검증 오류, 요청 없음', async () => {
-    storeTestAdminKey();
+    storeTestAdminSession();
     const { requests } = mockApi(common);
     const user = userEvent.setup();
     renderRoute('/admin/scholarships/new');
@@ -49,7 +51,7 @@ describe('관리자 공고 수동 등록', () => {
   });
 
   it('PDF가 아니거나 20MB 초과·4개 이상이면 클라이언트에서 거부한다', async () => {
-    storeTestAdminKey();
+    storeTestAdminSession();
     mockApi(common);
     const user = userEvent.setup({ applyAccept: false });
     renderRoute('/admin/scholarships/new');
@@ -73,8 +75,8 @@ describe('관리자 공고 수동 등록', () => {
     ).toBeInTheDocument();
   });
 
-  it('multipart(files 필드)와 관리자 키로 등록한다', async () => {
-    storeTestAdminKey();
+  it('multipart(files 필드)와 관리자 토큰으로 등록한다', async () => {
+    storeTestAdminSession();
     const { requests } = mockApi({
       ...common,
       'POST /admin/notices': () => json(201, { ...base, status: 'collected' }),
@@ -89,13 +91,13 @@ describe('관리자 공고 수동 등록', () => {
     const req = requests.find(
       (r) => r.path === '/admin/notices' && r.method === 'POST',
     )!;
-    expect(req.headers.get('x-admin-token')).toBe(TEST_ADMIN_KEY);
+    expect(req.headers.get('Authorization')).toBe(`Bearer ${TEST_ADMIN_TOKEN}`);
     expect(req.formData?.get('title')).toBe('가상 공고');
     expect(req.formData?.getAll('files')).toHaveLength(1);
   });
 
   it('서버 FILE_REJECTED를 보여준다', async () => {
-    storeTestAdminKey();
+    storeTestAdminSession();
     mockApi({
       ...common,
       'POST /admin/notices': () =>
@@ -115,7 +117,7 @@ describe('관리자 공고 수동 등록', () => {
 
 describe('관리자 검수', () => {
   it('목록을 필터·검색 쿼리로 요청하고 빈 상태를 보여준다', async () => {
-    storeTestAdminKey();
+    storeTestAdminSession();
     const { requests } = mockApi({
       ...common,
       'GET /admin/notices': (req) =>
@@ -146,7 +148,7 @@ describe('관리자 검수', () => {
   });
 
   it('원문 주소가 http·https가 아니면 링크로 만들지 않는다', async () => {
-    storeTestAdminKey();
+    storeTestAdminSession();
     mockApi({
       ...common,
       'GET /admin/notices/:id': () =>
@@ -169,7 +171,7 @@ describe('관리자 검수', () => {
   });
 
   it('http 원문 주소는 링크로 보여준다', async () => {
-    storeTestAdminKey();
+    storeTestAdminSession();
     mockApi({
       ...common,
       'GET /admin/notices/:id': () =>
@@ -190,7 +192,7 @@ describe('관리자 검수', () => {
   });
 
   it('게시가 NO_RECORD 409면 안내를 보여주고, 숨김은 성공한다', async () => {
-    storeTestAdminKey();
+    storeTestAdminSession();
     const { requests } = mockApi({
       ...common,
       'GET /admin/notices/:id': () =>
