@@ -1,19 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAdminSession } from '../../admin/admin-session-context';
 import { ApiError, apiRequest } from '../../api/client';
+import type { components } from '../../api/schema';
 
-export type RunLogLevel = 'info' | 'warn' | 'error';
-export type RunLogLine = {
-  seq: number;
-  at: string;
-  level: RunLogLevel;
-  message: string;
-};
-export type RunLogsResponse = {
-  items: RunLogLine[];
-  nextAfter: number | null;
-  done: boolean;
-};
+export type RunLogsResponse = components['schemas']['RunLogsDto'];
+export type RunLogLine = components['schemas']['RunLogLineDto'];
+export type RunLogLevel = RunLogLine['level'];
 
 export const LOG_POLL_MS = 2_000;
 export const LOG_PAGE_SIZE = 1_000;

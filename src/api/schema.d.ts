@@ -386,6 +386,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/collection-runs/{id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ADM-L1 수집 실행 로그 (after 이후 줄) */
+        get: operations["CollectionRunsController_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/collection-schedules": {
         parameters: {
             query?: never;
@@ -413,6 +430,109 @@ export interface paths {
         get?: never;
         /** ADM-7 자동 실행 설정 수정 */
         put: operations["CollectionSchedulesController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/structuring-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ADM-S2 구조화 실행 목록 (최신순) */
+        get: operations["StructuringRunsController_list"];
+        put?: never;
+        /** ADM-S1 구조화 요청 (예상 비용 계산 요청) */
+        post: operations["StructuringRunsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/structuring-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ADM-S3 구조화 실행 하나 */
+        get: operations["StructuringRunsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/structuring-runs/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ADM-S4 승인 (awaiting_approval → queued) */
+        post: operations["StructuringRunsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/structuring-runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ADM-S5 취소 (estimating·awaiting_approval·queued → cancelled, running → cancelRequested) */
+        post: operations["StructuringRunsController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/structuring-runs/{id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ADM-S6 구조화 실행 로그 (after 이후 줄) */
+        get: operations["StructuringRunsController_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/structuring-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ADM-S7 공고 상태 요약 + 누적 구조화 비용 */
+        get: operations["StructuringRunsController_summary"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -915,6 +1035,23 @@ export interface components {
             /** @description 이미 대기·실행 중인 실행 */
             run: components["schemas"]["CollectionRunDto"];
         };
+        RunLogLineDto: {
+            /** @description 실행마다 1부터 */
+            seq: number;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            level: "info" | "warn" | "error";
+            message: string;
+        };
+        RunLogsDto: {
+            /** @description seq 오름차순 */
+            items: components["schemas"]["RunLogLineDto"][];
+            /** @description 마지막 줄의 seq. 줄이 없으면 요청한 after, after도 없으면 null */
+            nextAfter: number | null;
+            /** @description 실행이 끝났고(succeeded·failed·cancelled) 더 줄 로그가 없으면 true */
+            done: boolean;
+        };
         CollectionScheduleDto: {
             /** @example sejong_board */
             source: string;
@@ -948,6 +1085,115 @@ export interface components {
             times: string[];
             /** @description 생략하면 기존 값 유지 */
             options?: components["schemas"]["CollectionOptionsDto"];
+        };
+        CreateStructuringRunDto: {
+            /**
+             * @description 생략하면 전체 출처
+             * @enum {string}
+             */
+            source?: "sejong_board" | "kosaf_api" | "manual";
+            /** @default 50 */
+            limit: number;
+            /**
+             * @description Batch API (50% 할인, 최대 24시간)
+             * @default false
+             */
+            batch: boolean;
+            /**
+             * @description 실패한 공고도 다시 대상에 포함
+             * @default false
+             */
+            retryFailed: boolean;
+        };
+        /** @enum {string} */
+        StructuringRunStatus: "estimating" | "awaiting_approval" | "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        StructuringOptionsDto: {
+            /** @enum {string} */
+            source?: "sejong_board" | "kosaf_api" | "manual";
+            limit: number;
+            batch: boolean;
+            retryFailed: boolean;
+        };
+        StructuringRunDto: {
+            /** Format: uuid */
+            id: string;
+            trigger: components["schemas"]["CollectionRunTrigger"];
+            requestedBy: string | null;
+            status: components["schemas"]["StructuringRunStatus"];
+            options: components["schemas"]["StructuringOptionsDto"];
+            /** @description 워커가 쓴 예상 비용: { targets, excluded, mode, model, inputTokens, outputTokens, estCostUsd, worstCostUsd, limitUsd, allowed, mock } */
+            estimate: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            estimatedAt: string | null;
+            approvedBy: string | null;
+            /** Format: date-time */
+            approvedAt: string | null;
+            cancelRequested: boolean;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            heartbeatAt: string | null;
+            /** @description 호스트명-PID */
+            workerId: string | null;
+            /** @description { phase: "estimating"|"submitting"|"waiting_batch"|"structuring"|"saving", processed, total, batchId? } */
+            progress: {
+                [key: string]: unknown;
+            } | null;
+            /** @description { counts, failedReasons, usage, costUsd, batchId, quotesTotal, quotesFailed, unparsedMoved, mock, cancelled } */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** @description 실패 사유 한 줄 */
+            error: string | null;
+            /**
+             * Format: date-time
+             * @description estimatedAt + 60분. 이 시각이 지나면 승인은 409 ESTIMATE_STALE
+             */
+            approveExpiresAt: string | null;
+        };
+        StructuringRunActiveErrorDto: {
+            /** @example 404 */
+            statusCode: number;
+            /**
+             * @description VALIDATION_FAILED · NOT_FOUND · RUN_IN_PROGRESS · RUN_FINISHED 등 (docs tech/api/00-common.md)
+             * @example STRUCTURING_RUN_ACTIVE
+             */
+            code: string;
+            /** @example Cannot GET /admin/session */
+            message: string;
+            run?: components["schemas"]["StructuringRunDto"];
+        };
+        StructuringRunListDto: {
+            /** @description 최신순 */
+            items: components["schemas"]["StructuringRunDto"][];
+        };
+        NoticeCountsDto: {
+            collected: number;
+            failed: number;
+            published: number;
+            hidden: number;
+        };
+        NoticeTotalsDto: {
+            collected: number;
+            failed: number;
+            published: number;
+            hidden: number;
+            structured: number;
+        };
+        StructuringSummaryDto: {
+            notices: components["schemas"]["NoticeTotalsDto"];
+            /** @description 출처별 공고 수 (키: sejong_board · kosaf_api · manual 등) */
+            bySource: {
+                [key: string]: components["schemas"]["NoticeCountsDto"];
+            };
+            /** @description 구조화 실행 result.costUsd 합 (mock 제외) */
+            totalCostUsd: number;
         };
         CreateNoticeFormDto: {
             title: string;
@@ -2159,6 +2405,58 @@ export interface operations {
             };
         };
     };
+    CollectionRunsController_logs: {
+        parameters: {
+            query?: {
+                /** @description 이 seq 이후(초과)의 줄만. 생략하면 처음부터 */
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunLogsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     CollectionSchedulesController_list: {
         parameters: {
             query?: never;
@@ -2238,6 +2536,337 @@ export interface operations {
                 };
             };
             /** @description Authorization 헤더 없음 (또는 없는 source) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StructuringRunsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuringRunListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StructuringRunsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStructuringRunDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuringRunDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description STRUCTURING_RUN_ACTIVE — 진행 중인 구조화 실행이 있음 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuringRunActiveErrorDto"];
+                };
+            };
+        };
+    };
+    StructuringRunsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuringRunDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StructuringRunsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuringRunDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description INVALID_STATUS(승인 대기가 아님) · ESTIMATE_NOT_ALLOWED(allowed=false) · ESTIMATE_STALE(예상 후 60분 경과) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StructuringRunsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuringRunDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description INVALID_STATUS — 이미 끝난 실행 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StructuringRunsController_logs: {
+        parameters: {
+            query?: {
+                /** @description 이 seq 이후(초과)의 줄만. 생략하면 처음부터 */
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunLogsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StructuringRunsController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuringSummaryDto"];
+                };
+            };
+            /** @description UNAUTHORIZED — 관리자 JWT가 아니거나 만료됨 (학생 토큰 포함) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Authorization 헤더 없음 (또는 리소스 없음) */
             404: {
                 headers: {
                     [name: string]: unknown;

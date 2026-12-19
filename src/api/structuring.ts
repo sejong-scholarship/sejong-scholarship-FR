@@ -1,30 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAdminSession } from '../admin/admin-session-context';
 import { ApiError, apiRequest } from './client';
+import type { components } from './schema';
 
 // 관리자 구조화 실행 API (docs tech/api/admin-structuring.md, ADM-S1~S7, ADM-L1)
-// 임시: BE openapi.json이 나오기 전까지 계약(ADR-012)대로 손으로 쓴 타입이다.
-// BE 타입을 재생성하면 아래 타입을 components['schemas'][...]로 바꾼다.
+// 타입은 BE openapi.json에서 생성한 schema.d.ts를 쓴다 (`npm run api:types`).
+// estimate·progress·result는 워커가 쓰는 jsonb라 BE 스키마에는 자유 객체로만 있다 —
+// 아래 세 타입은 계약(ADR-012)의 모양으로 좁혀 쓴다.
 
-export type StructuringRunStatus =
-  | 'estimating'
-  | 'awaiting_approval'
-  | 'queued'
-  | 'running'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled';
+type Schemas = components['schemas'];
 
-export type StructuringSource = 'sejong_board' | 'kosaf_api' | 'manual';
-
-export type StructuringOptions = {
-  source?: StructuringSource;
-  limit: number;
-  batch: boolean;
-  retryFailed: boolean;
-};
-
-export type CreateStructuringRun = Partial<StructuringOptions>;
+export type StructuringRunStatus = Schemas['StructuringRunStatus'];
+export type StructuringOptions = Schemas['StructuringOptionsDto'];
+export type StructuringSource = NonNullable<StructuringOptions['source']>;
+// 생성기는 default가 있는 필드를 필수로 만든다 — 요청 본문은 전부 생략할 수 있다
+export type CreateStructuringRun = Partial<Schemas['CreateStructuringRunDto']>;
 
 export type StructuringEstimate = {
   targets: number;
@@ -66,42 +56,16 @@ export type StructuringResult = {
   cancelled: boolean;
 };
 
-export type StructuringRun = {
-  id: string;
-  trigger: 'manual' | 'schedule';
-  requestedBy: string | null;
-  status: StructuringRunStatus;
-  options: StructuringOptions;
+export type StructuringRun = Omit<
+  Schemas['StructuringRunDto'],
+  'estimate' | 'progress' | 'result'
+> & {
   estimate: StructuringEstimate | null;
-  estimatedAt: string | null;
-  approvedBy: string | null;
-  approvedAt: string | null;
-  cancelRequested: boolean;
-  requestedAt: string;
-  startedAt: string | null;
-  finishedAt: string | null;
-  heartbeatAt: string | null;
-  workerId: string | null;
   progress: StructuringProgress | null;
   result: StructuringResult | null;
-  error: string | null;
-  approveExpiresAt: string | null;
 };
 
-export type StructuringSummary = {
-  notices: {
-    collected: number;
-    failed: number;
-    published: number;
-    hidden: number;
-    structured: number;
-  };
-  bySource: Record<
-    string,
-    { collected: number; failed: number; published: number; hidden: number }
-  >;
-  totalCostUsd: number;
-};
+export type StructuringSummary = Schemas['StructuringSummaryDto'];
 
 export const ACTIVE_STRUCTURING_STATUSES: readonly StructuringRunStatus[] = [
   'estimating',
