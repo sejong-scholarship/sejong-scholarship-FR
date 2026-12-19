@@ -152,10 +152,10 @@ describe('구조화 실행 화면', () => {
     expect(requests.some((r) => r.method === 'POST')).toBe(false);
   });
 
-  it('409 structuring_run_active를 한국어로 안내한다', async () => {
+  it('409 STRUCTURING_RUN_ACTIVE를 한국어로 안내한다', async () => {
     mockStructuringApi([], {
       'POST /admin/structuring-runs': () =>
-        apiError(409, 'structuring_run_active', 'active'),
+        apiError(409, 'STRUCTURING_RUN_ACTIVE', 'active'),
     });
     renderRoute('/admin/structuring');
     await userEvent.click(
@@ -263,9 +263,9 @@ describe('구조화 실행 화면', () => {
   });
 
   it.each([
-    ['estimate_stale', '60분'],
-    ['estimate_not_allowed', '승인할 수 없습니다'],
-    ['invalid_status', '상태가 바뀌어'],
+    ['ESTIMATE_STALE', '60분'],
+    ['ESTIMATE_NOT_ALLOWED', '승인할 수 없습니다'],
+    ['INVALID_STATUS', '상태가 바뀌어'],
   ])('approve 409 %s를 한국어로 안내한다', async (code, text) => {
     mockStructuringApi([awaiting()], {
       'POST /admin/structuring-runs/:id/approve': () =>

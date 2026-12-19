@@ -18,8 +18,8 @@ export function AdminCollectionPage() {
       <p className="mb-4 text-sm text-gray-600">
         요청은 대기열에 들어가고, 켜 둔 수집기(워커)가 가져가 실행합니다.
       </p>
-      {COLLECTION_SOURCES.map(({ source, label }) => (
-        <SourceBlock key={source} source={source} label={label} />
+      {COLLECTION_SOURCES.map(({ source, label, board }) => (
+        <SourceBlock key={source} source={source} label={label} board={board} />
       ))}
     </section>
   );
@@ -28,9 +28,11 @@ export function AdminCollectionPage() {
 function SourceBlock({
   source,
   label,
+  board,
 }: {
   source: CollectionSource;
   label: string;
+  board: boolean;
 }) {
   const runs = useCollectionRuns(source);
   const [picked, setPicked] = useState<string | null>(null);
@@ -41,7 +43,7 @@ function SourceBlock({
 
   return (
     <div>
-      <SourceCard source={source} label={label} />
+      <SourceCard source={source} label={label} board={board} />
       {selected && (
         <RunLogPanel
           logsPath={`/admin/collection-runs/${encodeURIComponent(selected.id)}/logs`}
@@ -54,7 +56,7 @@ function SourceBlock({
         selectedId={selected?.id}
         onSelect={setPicked}
       />
-      <ScheduleCard source={source} label={label} />
+      <ScheduleCard source={source} label={label} board={board} />
     </div>
   );
 }

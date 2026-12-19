@@ -38,9 +38,11 @@ function toFormValues(s: CollectionSchedule | undefined): FormValues {
 export function ScheduleCard({
   source,
   label,
+  board = true,
 }: {
   source: CollectionSource;
   label: string;
+  board?: boolean;
 }) {
   const schedules = useCollectionSchedules();
   const headingId = `schedule-${source}`;
@@ -59,6 +61,7 @@ export function ScheduleCard({
     body = (
       <ScheduleForm
         source={source}
+        board={board}
         schedule={schedules.data.find((s) => s.source === source)}
       />
     );
@@ -80,9 +83,11 @@ export function ScheduleCard({
 function ScheduleForm({
   source,
   schedule,
+  board,
 }: {
   source: CollectionSource;
   schedule: CollectionSchedule | undefined;
+  board: boolean;
 }) {
   const update = useUpdateCollectionSchedule();
   const [saved, setSaved] = useState(false);
@@ -202,7 +207,7 @@ function ScheduleForm({
           )}
         </fieldset>
 
-        <OptionsFields idPrefix={`schedule-${source}`} />
+        <OptionsFields idPrefix={`schedule-${source}`} board={board} />
 
         {schedule?.lastEnqueuedAt && (
           <p className="text-xs text-gray-500">

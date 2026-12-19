@@ -16,12 +16,17 @@ import {
   toOptions,
 } from './options-form';
 
-type Props = { source: CollectionSource; label: string };
+type Props = {
+  source: CollectionSource;
+  label: string;
+  /** 게시판형 출처인지 (첨부·최대 페이지 옵션 표시) */
+  board?: boolean;
+};
 
 type FormValues = { options: OptionsFormValues };
 
 /** 출처 하나: "지금 수집" + 옵션, 진행 중이면 진행 상황·취소 (PRD-003 §3-5) */
-export function SourceCard({ source, label }: Props) {
+export function SourceCard({ source, label, board = true }: Props) {
   const { username } = useAdminSession();
   const runs = useCollectionRuns(source);
   const create = useCreateCollectionRun();
@@ -64,14 +69,16 @@ export function SourceCard({ source, label }: Props) {
         <h2 id={headingId} className="text-lg font-semibold">
           {label}
         </h2>
-        <span className="text-xs text-gray-500">
-          최근 실행의 첨부 수집:{' '}
-          {lastAttachments === undefined
-            ? '기록 없음'
-            : lastAttachments
-              ? '적용됨'
-              : '꺼짐'}
-        </span>
+        {board && (
+          <span className="text-xs text-gray-500">
+            최근 실행의 첨부 수집:{' '}
+            {lastAttachments === undefined
+              ? '기록 없음'
+              : lastAttachments
+                ? '적용됨'
+                : '꺼짐'}
+          </span>
+        )}
       </div>
 
       <FormProvider {...form}>
@@ -80,7 +87,7 @@ export function SourceCard({ source, label }: Props) {
           noValidate
           className="mt-3 space-y-3"
         >
-          <OptionsFields idPrefix={`run-${source}`} />
+          <OptionsFields idPrefix={`run-${source}`} board={board} />
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"

@@ -438,3 +438,60 @@ describe('수집 실행 로그 패널', () => {
     expect(screen.getByRole('button', { name: '보는 중' })).toBeInTheDocument();
   });
 });
+
+describe('수집 화면의 한국장학재단 출처', () => {
+  beforeEach(() => {
+    storeTestAdminSession();
+  });
+
+  it('두 번째 출처 블록을 보여주고 게시판용 옵션은 숨긴다', async () => {
+    const { requests } = mockAdminApi([]);
+    renderRoute('/admin/collection');
+    const kosaf = await screen.findByRole('region', {
+      name: '한국장학재단 API',
+    });
+    expect(
+      within(kosaf).getByRole('button', { name: '지금 수집' }),
+    ).toBeInTheDocument();
+    expect(within(kosaf).queryByLabelText('최대 페이지')).toBeNull();
+    expect(within(kosaf).queryByLabelText(/첨부파일 수집 요청/)).toBeNull();
+    expect(within(kosaf).queryByText(/최근 실행의 첨부 수집/)).toBeNull();
+    expect(within(kosaf).getByLabelText('새 글만')).toBeInTheDocument();
+
+    const sejong = await sourceCard();
+    expect(within(sejong).getByLabelText('최대 페이지')).toBeInTheDocument();
+    expect(
+      within(sejong).getByText(/최근 실행의 첨부 수집/),
+    ).toBeInTheDocument();
+    expect(
+      requests.some(
+        (r) =>
+          r.path === '/admin/collection-runs' &&
+          r.query.get('source') === 'kosaf_api',
+      ),
+    ).toBe(true);
+  });
+
+  it('한국장학재단 수집 요청은 첨부·최대 페이지 없이 source=kosaf_api로 보낸다', async () => {
+    const posted: MockRequest[] = [];
+    mockAdminApi([], {
+      'POST /admin/collection-runs': (req) => {
+        posted.push(req);
+        return json(201, makeRun({ source: 'kosaf_api', status: 'queued' }));
+      },
+    });
+    renderRoute('/admin/collection');
+    const kosaf = await screen.findByRole('region', {
+      name: '한국장학재단 API',
+    });
+    await userEvent.click(
+      within(kosaf).getByRole('button', { name: '지금 수집' }),
+    );
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.body).toMatchObject({
+      source: 'kosaf_api',
+      options: { onlyNew: false, attachments: false },
+    });
+    expect(posted[0]?.body).not.toHaveProperty('options.maxPages');
+  });
+});

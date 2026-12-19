@@ -218,13 +218,13 @@ export function useCancelStructuringRun() {
 }
 
 const ERROR_MESSAGE: Record<string, string> = {
-  structuring_run_active:
+  STRUCTURING_RUN_ACTIVE:
     '이미 진행 중인 구조화 실행이 있습니다. 끝나거나 취소한 뒤 다시 요청하세요.',
-  invalid_status:
+  INVALID_STATUS:
     '실행 상태가 바뀌어 이 작업을 할 수 없습니다. 화면을 새로 고쳐 확인하세요.',
-  estimate_not_allowed:
+  ESTIMATE_NOT_ALLOWED:
     '예상 비용이 상한을 넘거나 대상이 없어 승인할 수 없습니다.',
-  estimate_stale:
+  ESTIMATE_STALE:
     '승인 가능 시간(60분)이 지났습니다. 이 요청을 취소하고 새로 요청하세요.',
 };
 
