@@ -11,6 +11,7 @@ import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminNoticeDetailPage } from './pages/admin/AdminNoticeDetailPage';
 import { AdminReviewPage } from './pages/admin/AdminReviewPage';
 import { AdminScholarshipNewPage } from './pages/admin/AdminScholarshipNewPage';
+import { AdminStructuringPage } from './pages/admin/AdminStructuringPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SignupPage } from './pages/auth/SignupPage';
@@ -55,6 +56,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <AdminHomePage /> },
           { path: 'collection', element: <AdminCollectionPage /> },
+          { path: 'structuring', element: <AdminStructuringPage /> },
           { path: 'scholarships/new', element: <AdminScholarshipNewPage /> },
           { path: 'labeling', element: <AdminLabelingPage /> },
           { path: 'review', element: <AdminReviewPage /> },

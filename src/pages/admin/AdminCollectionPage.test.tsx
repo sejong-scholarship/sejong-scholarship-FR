@@ -385,3 +385,56 @@ describe('자동 실행 설정', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('수집 실행 로그 패널', () => {
+  beforeEach(() => {
+    storeTestAdminSession();
+  });
+
+  const logsOf = (text: string) =>
+    json(200, {
+      items: [
+        {
+          seq: 1,
+          at: '2026-12-20T00:00:00.000Z',
+          level: 'info',
+          message: text,
+        },
+      ],
+      nextAfter: 1,
+      done: true,
+    });
+
+  it('진행 중인 실행의 로그를 자동으로 보여준다', async () => {
+    const running = makeRun({
+      status: 'running',
+      startedAt: '2026-12-20T00:00:00.000Z',
+    });
+    const { requests } = mockAdminApi([running], {
+      'GET /admin/collection-runs/:id/logs': () => logsOf('[new] 897993 제목'),
+    });
+    renderRoute('/admin/collection');
+    expect(await screen.findByText('[new] 897993 제목')).toBeInTheDocument();
+    expect(
+      requests.some(
+        (r) => r.path === `/admin/collection-runs/${running.id}/logs`,
+      ),
+    ).toBe(true);
+  });
+
+  it('진행 중인 실행이 없으면 고르기 전에는 로그 패널이 없고, "로그 보기"로 연다', async () => {
+    const done = makeRun({
+      status: 'succeeded',
+      finishedAt: '2026-12-20T00:01:00.000Z',
+    });
+    mockAdminApi([done], {
+      'GET /admin/collection-runs/:id/logs': () => logsOf('끝난 실행 로그'),
+    });
+    renderRoute('/admin/collection');
+    const button = await screen.findByRole('button', { name: '로그 보기' });
+    expect(screen.queryByRole('log')).toBeNull();
+    await userEvent.click(button);
+    expect(await screen.findByText('끝난 실행 로그')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '보는 중' })).toBeInTheDocument();
+  });
+});

@@ -36,6 +36,7 @@ describe('라우팅', () => {
         json(200, { items: [], total: 0, page: 1, limit: 20 }),
       'GET /admin/collection-runs': () => json(200, []),
       'GET /admin/collection-schedules': () => json(200, []),
+      'GET /admin/structuring-runs': () => json(200, { items: [] }),
     });
   });
 
@@ -50,6 +51,7 @@ describe('라우팅', () => {
     ['/calendar', '마감 캘린더'],
     ['/admin', '관리자'],
     ['/admin/collection', '수집 실행'],
+    ['/admin/structuring', '구조화 실행'],
     ['/admin/scholarships/new', '공고 수동 등록'],
     ['/admin/review', '검수 목록'],
     ['/admin/labeling', '정답셋 라벨링'],
