@@ -70,6 +70,9 @@ export function AdminLayout() {
           <NavLink to="/admin/collection" className={linkClass}>
             수집
           </NavLink>
+          <NavLink to="/admin/structuring" className={linkClass}>
+            구조화
+          </NavLink>
           <NavLink to="/admin/scholarships/new" className={linkClass}>
             공고 수동 등록
           </NavLink>

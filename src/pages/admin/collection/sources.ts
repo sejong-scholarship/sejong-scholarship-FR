@@ -4,6 +4,11 @@ import type { CollectionSource } from '../../../api/admin';
 export const COLLECTION_SOURCES: readonly {
   source: CollectionSource;
   label: string;
-}[] = [{ source: 'sejong_board', label: '세종대 장학 게시판' }];
+  /** 게시판형 출처만 최대 페이지·첨부파일 옵션이 의미가 있다 */
+  board: boolean;
+}[] = [
+  { source: 'sejong_board', label: '세종대 장학 게시판', board: true },
+  { source: 'kosaf_api', label: '한국장학재단 API', board: false },
+];
 
 export const WORKER_COMMAND = 'uv run python -m sejong_pipeline.worker';

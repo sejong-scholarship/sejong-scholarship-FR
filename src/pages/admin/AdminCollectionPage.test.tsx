@@ -385,3 +385,113 @@ describe('자동 실행 설정', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('수집 실행 로그 패널', () => {
+  beforeEach(() => {
+    storeTestAdminSession();
+  });
+
+  const logsOf = (text: string) =>
+    json(200, {
+      items: [
+        {
+          seq: 1,
+          at: '2026-12-20T00:00:00.000Z',
+          level: 'info',
+          message: text,
+        },
+      ],
+      nextAfter: 1,
+      done: true,
+    });
+
+  it('진행 중인 실행의 로그를 자동으로 보여준다', async () => {
+    const running = makeRun({
+      status: 'running',
+      startedAt: '2026-12-20T00:00:00.000Z',
+    });
+    const { requests } = mockAdminApi([running], {
+      'GET /admin/collection-runs/:id/logs': () => logsOf('[new] 897993 제목'),
+    });
+    renderRoute('/admin/collection');
+    expect(await screen.findByText('[new] 897993 제목')).toBeInTheDocument();
+    expect(
+      requests.some(
+        (r) => r.path === `/admin/collection-runs/${running.id}/logs`,
+      ),
+    ).toBe(true);
+  });
+
+  it('진행 중인 실행이 없으면 고르기 전에는 로그 패널이 없고, "로그 보기"로 연다', async () => {
+    const done = makeRun({
+      status: 'succeeded',
+      finishedAt: '2026-12-20T00:01:00.000Z',
+    });
+    mockAdminApi([done], {
+      'GET /admin/collection-runs/:id/logs': () => logsOf('끝난 실행 로그'),
+    });
+    renderRoute('/admin/collection');
+    const button = await screen.findByRole('button', { name: '로그 보기' });
+    expect(screen.queryByRole('log')).toBeNull();
+    await userEvent.click(button);
+    expect(await screen.findByText('끝난 실행 로그')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '보는 중' })).toBeInTheDocument();
+  });
+});
+
+describe('수집 화면의 한국장학재단 출처', () => {
+  beforeEach(() => {
+    storeTestAdminSession();
+  });
+
+  it('두 번째 출처 블록을 보여주고 게시판용 옵션은 숨긴다', async () => {
+    const { requests } = mockAdminApi([]);
+    renderRoute('/admin/collection');
+    const kosaf = await screen.findByRole('region', {
+      name: '한국장학재단 API',
+    });
+    expect(
+      within(kosaf).getByRole('button', { name: '지금 수집' }),
+    ).toBeInTheDocument();
+    expect(within(kosaf).queryByLabelText('최대 페이지')).toBeNull();
+    expect(within(kosaf).queryByLabelText(/첨부파일 수집 요청/)).toBeNull();
+    expect(within(kosaf).queryByText(/최근 실행의 첨부 수집/)).toBeNull();
+    expect(within(kosaf).getByLabelText('새 글만')).toBeInTheDocument();
+
+    const sejong = await sourceCard();
+    expect(within(sejong).getByLabelText('최대 페이지')).toBeInTheDocument();
+    expect(
+      within(sejong).getByText(/최근 실행의 첨부 수집/),
+    ).toBeInTheDocument();
+    expect(
+      requests.some(
+        (r) =>
+          r.path === '/admin/collection-runs' &&
+          r.query.get('source') === 'kosaf_api',
+      ),
+    ).toBe(true);
+  });
+
+  it('한국장학재단 수집 요청은 첨부·최대 페이지 없이 source=kosaf_api로 보낸다', async () => {
+    const posted: MockRequest[] = [];
+    mockAdminApi([], {
+      'POST /admin/collection-runs': (req) => {
+        posted.push(req);
+        return json(201, makeRun({ source: 'kosaf_api', status: 'queued' }));
+      },
+    });
+    renderRoute('/admin/collection');
+    const kosaf = await screen.findByRole('region', {
+      name: '한국장학재단 API',
+    });
+    await userEvent.click(
+      within(kosaf).getByRole('button', { name: '지금 수집' }),
+    );
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.body).toMatchObject({
+      source: 'kosaf_api',
+      options: { onlyNew: false, attachments: false },
+    });
+    expect(posted[0]?.body).not.toHaveProperty('options.maxPages');
+  });
+});

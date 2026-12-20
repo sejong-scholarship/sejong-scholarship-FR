@@ -22,9 +22,14 @@ import { StatusBadge } from './StatusBadge';
 export function RunHistory({
   source,
   label,
+  selectedId,
+  onSelect,
 }: {
   source: CollectionSource;
   label: string;
+  /** 로그 패널에 보이는 실행 */
+  selectedId?: string;
+  onSelect?: (id: string) => void;
 }) {
   const runs = useCollectionRuns(source);
   const headingId = `history-${source}`;
@@ -45,7 +50,10 @@ export function RunHistory({
         description="“지금 수집”을 누르거나 자동 실행을 켜면 여기에 기록됩니다."
       />
     );
-  else body = <RunTable runs={runs.data} />;
+  else
+    body = (
+      <RunTable runs={runs.data} selectedId={selectedId} onSelect={onSelect} />
+    );
 
   return (
     <section aria-labelledby={headingId} className="mt-6">
@@ -58,7 +66,15 @@ export function RunHistory({
   );
 }
 
-function RunTable({ runs }: { runs: CollectionRun[] }) {
+function RunTable({
+  runs,
+  selectedId,
+  onSelect,
+}: {
+  runs: CollectionRun[];
+  selectedId?: string;
+  onSelect?: (id: string) => void;
+}) {
   return (
     <div className="overflow-x-auto">
       <table
@@ -85,14 +101,22 @@ function RunTable({ runs }: { runs: CollectionRun[] }) {
             <th scope="col" className="py-2 pr-2 font-medium">
               첨부
             </th>
-            <th scope="col" className="py-2 font-medium">
+            <th scope="col" className="py-2 pr-2 font-medium">
               오류
+            </th>
+            <th scope="col" className="py-2 font-medium">
+              로그
             </th>
           </tr>
         </thead>
         <tbody>
           {runs.map((run) => (
-            <RunRow key={run.id} run={run} />
+            <RunRow
+              key={run.id}
+              run={run}
+              selected={run.id === selectedId}
+              onSelect={onSelect}
+            />
           ))}
         </tbody>
       </table>
@@ -100,7 +124,15 @@ function RunTable({ runs }: { runs: CollectionRun[] }) {
   );
 }
 
-function RunRow({ run }: { run: CollectionRun }) {
+function RunRow({
+  run,
+  selected,
+  onSelect,
+}: {
+  run: CollectionRun;
+  selected: boolean;
+  onSelect?: (id: string) => void;
+}) {
   const result = readResult(run);
   const failed = run.status === 'failed';
   return (
@@ -132,8 +164,18 @@ function RunRow({ run }: { run: CollectionRun }) {
       <td className="py-2 pr-2 whitespace-nowrap">
         <Attachments run={run} result={result} />
       </td>
-      <td className="py-2">
+      <td className="py-2 pr-2">
         <Errors run={run} result={result} />
+      </td>
+      <td className="py-2 whitespace-nowrap">
+        <button
+          type="button"
+          aria-pressed={selected}
+          onClick={() => onSelect?.(run.id)}
+          className={`rounded border px-2 py-0.5 text-xs ${selected ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:bg-gray-100'}`}
+        >
+          {selected ? '보는 중' : '로그 보기'}
+        </button>
       </td>
     </tr>
   );
