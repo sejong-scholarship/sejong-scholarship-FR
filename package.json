@@ -1,0 +1,60 @@
+{
+  "name": "sejong-scholarship-fr",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "npm run typecheck",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "oxlint --type-aware src/ scripts/",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write src/ scripts/",
+    "api:types": "node scripts/gen-api-types.mjs",
+    "pwa:icons": "pwa-assets-generator"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-router": "^8.5.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vercel/config": "^0.16.5",
+    "@vite-pwa/assets-generator": "2.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "openapi-typescript": "^7.13.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-build": "7.4.1",
+    "workbox-window": "7.4.1"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  }
+}
