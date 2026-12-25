@@ -76,6 +76,43 @@ describe('가입', () => {
     );
   });
 
+  it('BE가 메일 인증을 껐으면 가입 즉시 로그인되고 재학생 인증으로 간다', async () => {
+    mockApi({
+      ...noRefresh,
+      'POST /auth/signup': () =>
+        json(202, { message: 'ok', verificationRequired: false }),
+      'POST /auth/login': () =>
+        json(200, { accessToken: 'tok-1', expiresIn: 900 }),
+      'GET /me': () => json(200, { ...USER, studentVerification: null }),
+    });
+    const user = userEvent.setup();
+    const { router } = renderRoute('/signup');
+    await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
+    await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
+    await user.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(
+      await screen.findByRole('heading', { name: '재학생 인증' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/verify-student');
+  });
+
+  it('메일 인증이 꺼졌는데 이미 있는 계정이면 로그인하라고 안내한다', async () => {
+    mockApi({
+      ...noRefresh,
+      'POST /auth/signup': () =>
+        json(202, { message: 'ok', verificationRequired: false }),
+      'POST /auth/login': () => apiError(401, 'INVALID_CREDENTIALS', 'x'),
+    });
+    const user = userEvent.setup();
+    renderRoute('/signup');
+    await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
+    await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
+    await user.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '기존 비밀번호로 로그인해 주세요',
+    );
+  });
+
   it('가입 429를 안내한다', async () => {
     mockApi({
       ...noRefresh,

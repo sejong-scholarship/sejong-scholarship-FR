@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   MAX_PASSWORD_BYTES,
   MIN_PASSWORD_LENGTH,
@@ -8,6 +8,7 @@ import {
   resendVerification,
   signup,
 } from '../../api/auth';
+import { useAuth } from '../../auth/AuthContext';
 import {
   buttonClass,
   Field,
@@ -20,6 +21,8 @@ type Values = { email: string; password: string };
 const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
 export function SignupPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
   const {
     register,
     handleSubmit,
@@ -33,14 +36,28 @@ export function SignupPage() {
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setError(undefined);
     try {
-      await signup(email.trim(), password);
-      setSentTo(email.trim());
+      const mailCheck = await signup(email.trim(), password);
+      if (mailCheck) {
+        setSentTo(email.trim());
+        return;
+      }
     } catch (err) {
       setError(
         authErrorMessage(
           err,
           '가입하지 못했습니다. 잠시 후 다시 시도해 주세요.',
         ),
+      );
+      return;
+    }
+    // 메일 인증을 끈 서버: 바로 로그인하고 다음 단계로
+    try {
+      await login(email.trim(), password);
+      void navigate('/verify-student', { replace: true });
+    } catch {
+      // 이미 있는 계정이어도 가입 응답은 같다
+      setError(
+        '바로 로그인하지 못했습니다. 이미 가입한 메일이면 기존 비밀번호로 로그인해 주세요.',
       );
     }
   });
@@ -63,10 +80,12 @@ export function SignupPage() {
           <strong>{sentTo}</strong>로 인증 메일을 보냈습니다. 메일의 링크를 열면
           가입이 완료됩니다.
         </p>
-        <p className="rounded bg-gray-100 p-2 text-sm text-gray-700">
-          개발 환경 안내: 로컬에서는 메일이 실제로 나가지 않고, BE 서버 로그에
-          인증 링크가 출력됩니다.
-        </p>
+        {import.meta.env.DEV && (
+          <p className="rounded bg-gray-100 p-2 text-sm text-gray-700">
+            개발 환경 안내: 로컬에서는 메일이 실제로 나가지 않고, BE 서버 로그에
+            인증 링크가 출력됩니다.
+          </p>
+        )}
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -92,8 +111,9 @@ export function SignupPage() {
     <section className="mx-auto max-w-sm">
       <h1 className="mb-2 text-xl font-bold">회원가입</h1>
       <p className="mb-4 text-sm text-gray-600">
-        평소 쓰는 메일로 가입할 수 있습니다. 가입 후 메일로 온 링크를 열어
-        인증하세요. 맞춤 판정은 로그인 후 재학생 인증을 마치면 쓸 수 있습니다.
+        평소 쓰는 메일로 가입할 수 있습니다. 인증 메일을 받으면 링크를 열어
+        가입을 마치세요. 맞춤 판정은 로그인 후 재학생 인증을 마치면 쓸 수
+        있습니다.
       </p>
       <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-3">
         <Field id="signup-email" label="이메일" error={errors.email?.message}>

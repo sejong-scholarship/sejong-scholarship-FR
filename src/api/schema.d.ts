@@ -614,6 +614,8 @@ export interface components {
         AcceptedDto: {
             /** @example 요청을 받았습니다. 메일함을 확인해 주세요 */
             message: string;
+            /** @description 메일 링크 확인이 필요한지. 서버 설정(EMAIL_VERIFICATION_ENABLED) 값이라 계정과 무관하게 같다. false면 바로 처리됨 */
+            verificationRequired: boolean;
         };
         ErrorResponseDto: {
             /** @example 404 */

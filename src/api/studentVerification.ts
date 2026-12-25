@@ -1,4 +1,5 @@
 import type { components } from './schema';
+import { type Accepted, needsMailCheck } from './auth';
 import { ApiError, apiRequest } from './client';
 
 // 재학생 인증 STU-1~3 (docs tech/api/auth.md, PRD-008)
@@ -21,12 +22,15 @@ export function verifyByPortal(
   });
 }
 
-/** STU-2 (202, 항상 같은 응답) */
-export function requestSjuEmail(sjuEmail: string): Promise<void> {
-  return apiRequest<void>('POST', '/me/student-verification/email', {
-    auth: true,
-    body: { sjuEmail },
-  });
+/** STU-2 (202, 항상 같은 응답). 반환값이 false면 메일 확인 없이 인증이 끝났다. */
+export async function requestSjuEmail(sjuEmail: string): Promise<boolean> {
+  return needsMailCheck(
+    await apiRequest<Accepted | undefined>(
+      'POST',
+      '/me/student-verification/email',
+      { auth: true, body: { sjuEmail } },
+    ),
+  );
 }
 
 /** STU-3 (204) */

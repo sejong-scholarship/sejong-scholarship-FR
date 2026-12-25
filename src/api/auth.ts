@@ -9,10 +9,23 @@ export type Me = components['schemas']['MeDto'];
 export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_BYTES = 72;
 
-export function signup(email: string, password: string): Promise<void> {
-  return apiRequest<void>('POST', '/auth/signup', {
-    body: { email, password },
-  });
+export type Accepted = components['schemas']['AcceptedDto'];
+
+/** 메일 링크 확인이 필요한지. BE가 메일 인증을 껐을 때만 false (값이 없으면 필요한 것으로 본다). */
+export function needsMailCheck(res: Accepted | undefined): boolean {
+  return res?.verificationRequired !== false;
+}
+
+/** 가입. 반환값이 false면 메일 확인 없이 바로 로그인할 수 있다. */
+export async function signup(
+  email: string,
+  password: string,
+): Promise<boolean> {
+  return needsMailCheck(
+    await apiRequest<Accepted | undefined>('POST', '/auth/signup', {
+      body: { email, password },
+    }),
+  );
 }
 
 export function verifyEmail(token: string): Promise<void> {

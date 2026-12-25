@@ -7,7 +7,12 @@ import {
 } from '../../api/studentVerification';
 import { buttonClass, Field, inputClass } from '../../components/Field';
 
-export function SjuEmailForm() {
+export function SjuEmailForm({
+  onVerified,
+}: {
+  /** 메일 확인 없이 바로 인증됐을 때 (BE가 메일 인증을 끈 경우) */
+  onVerified: () => Promise<void>;
+}) {
   const {
     register,
     handleSubmit,
@@ -19,8 +24,9 @@ export function SjuEmailForm() {
   const onSubmit = handleSubmit(async ({ sjuEmail }) => {
     setError(undefined);
     try {
-      await requestSjuEmail(sjuEmail.trim());
-      setSentTo(sjuEmail.trim());
+      const mailCheck = await requestSjuEmail(sjuEmail.trim());
+      if (mailCheck) setSentTo(sjuEmail.trim());
+      else await onVerified();
     } catch (err) {
       setError(emailRequestErrorMessage(err));
     }
@@ -34,10 +40,12 @@ export function SjuEmailForm() {
           <strong>{sentTo}</strong>로 인증 링크를 보냈습니다. 링크를 열면 재학생
           인증이 완료됩니다. 학과·학년은 프로필에서 직접 입력하세요.
         </p>
-        <p className="rounded bg-gray-100 p-2 text-sm text-gray-700">
-          개발 환경 안내: 로컬에서는 메일이 실제로 나가지 않고, BE 서버 로그에
-          인증 링크가 출력됩니다.
-        </p>
+        {import.meta.env.DEV && (
+          <p className="rounded bg-gray-100 p-2 text-sm text-gray-700">
+            개발 환경 안내: 로컬에서는 메일이 실제로 나가지 않고, BE 서버 로그에
+            인증 링크가 출력됩니다.
+          </p>
+        )}
       </div>
     );
 
@@ -74,7 +82,7 @@ export function SjuEmailForm() {
         </p>
       )}
       <button type="submit" disabled={isSubmitting} className={buttonClass}>
-        {isSubmitting ? '보내는 중…' : '인증 메일 보내기'}
+        {isSubmitting ? '요청 중…' : '학교 메일로 인증하기'}
       </button>
     </form>
   );
