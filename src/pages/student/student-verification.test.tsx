@@ -316,7 +316,9 @@ describe('학교 메일 인증', () => {
       await screen.findByRole('button', { name: '학교 메일로 인증하기 선택' }),
     );
     await user.type(screen.getByLabelText('학교 메일 주소'), 'a@gmail.com');
-    await user.click(screen.getByRole('button', { name: '인증 메일 보내기' }));
+    await user.click(
+      screen.getByRole('button', { name: '학교 메일로 인증하기' }),
+    );
     expect(
       await screen.findByText('@sju.ac.kr 주소를 입력하세요.', {
         selector: 'p',
@@ -335,7 +337,9 @@ describe('학교 메일 인증', () => {
       await screen.findByRole('button', { name: '학교 메일로 인증하기 선택' }),
     );
     await user.type(screen.getByLabelText('학교 메일 주소'), 'me@sju.ac.kr');
-    await user.click(screen.getByRole('button', { name: '인증 메일 보내기' }));
+    await user.click(
+      screen.getByRole('button', { name: '학교 메일로 인증하기' }),
+    );
     expect(
       await screen.findByRole('heading', { name: '메일을 확인하세요' }),
     ).toBeInTheDocument();
@@ -343,6 +347,30 @@ describe('학교 메일 인증', () => {
     expect(requests.find((r) => r.path.endsWith('/email'))?.body).toEqual({
       sjuEmail: 'me@sju.ac.kr',
     });
+  });
+
+  it('BE가 메일 인증을 껐으면 버튼을 누르는 즉시 인증되고 프로필로 간다', async () => {
+    let verified = false;
+    verifiableApi({
+      'GET /me': () => json(200, verified ? USER : UNVERIFIED_USER),
+      'POST /me/student-verification/email': () => {
+        verified = true;
+        return json(202, { message: 'ok', verificationRequired: false });
+      },
+    });
+    const user = userEvent.setup();
+    const { router } = renderRoute('/verify-student');
+    await user.click(
+      await screen.findByRole('button', { name: '학교 메일로 인증하기 선택' }),
+    );
+    await user.type(screen.getByLabelText('학교 메일 주소'), 'me@sju.ac.kr');
+    await user.click(
+      screen.getByRole('button', { name: '학교 메일로 인증하기' }),
+    );
+    expect(await screen.findByText('재학생 인증됨')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/profile'),
+    );
   });
 
   it('링크를 열면 인증이 완료되고 프로필에 들어갈 수 있다', async () => {

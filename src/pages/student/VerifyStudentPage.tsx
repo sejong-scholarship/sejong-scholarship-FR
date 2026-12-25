@@ -59,11 +59,11 @@ export function VerifyStudentPage() {
   const verification = user?.studentVerification ?? null;
   const showMethods = !verification || redo;
 
-  const onVerified = async (prefill: PortalPrefill) => {
+  const onVerified = async (prefill?: PortalPrefill) => {
     await refreshUser();
     void queryClient.invalidateQueries({ queryKey: judgmentsKey });
     // 프로필 폼에 미리 채우도록 라우터 state로만 넘긴다 (스토리지 사용 안 함)
-    void navigate('/profile', { state: { prefill } });
+    void navigate('/profile', prefill ? { state: { prefill } } : undefined);
   };
 
   return (
@@ -124,7 +124,7 @@ export function VerifyStudentPage() {
           </Card>
           <Card
             title="학교 메일 인증"
-            desc="@sju.ac.kr 주소로 받은 링크를 열어 인증합니다. 학과·학년은 직접 입력합니다."
+            desc="@sju.ac.kr 주소로 인증합니다. 메일을 받으면 링크를 여세요. 학과·학년은 직접 입력합니다."
             selected={method === 'email'}
             onSelect={() => setMethod('email')}
             buttonLabel="학교 메일로 인증하기 선택"
@@ -134,7 +134,7 @@ export function VerifyStudentPage() {
                 {portalNote}
               </p>
             )}
-            <SjuEmailForm />
+            <SjuEmailForm onVerified={() => onVerified()} />
           </Card>
         </div>
       )}
