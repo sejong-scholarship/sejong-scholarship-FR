@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { markSession } from './auth/session';
 import { storeTestAdminSession } from './test/admin-fixtures';
@@ -49,6 +49,8 @@ describe('라우팅', () => {
     ['/verify-student-email', '학교 메일 인증'],
     ['/profile', '프로필'],
     ['/calendar', '마감 캘린더'],
+    ['/terms', '이용약관'],
+    ['/privacy', '개인정보 처리방침'],
     ['/admin', '관리자'],
     ['/admin/collection', '수집 실행'],
     ['/admin/structuring', '구조화 실행'],
@@ -82,6 +84,18 @@ describe('라우팅', () => {
     renderRoute('/');
     await screen.findByRole('navigation', { name: '주요 메뉴' });
     expect(screen.queryByRole('link', { name: '관리자' })).toBeNull();
+  });
+
+  it('푸터에서 약관과 처리방침으로 갈 수 있다', async () => {
+    renderRoute('/');
+    const nav = await screen.findByRole('navigation', { name: '약관' });
+    expect(within(nav).getByRole('link', { name: '이용약관' })).toHaveAttribute(
+      'href',
+      '/terms',
+    );
+    expect(
+      within(nav).getByRole('link', { name: '개인정보 처리방침' }),
+    ).toHaveAttribute('href', '/privacy');
   });
 
   it('서버에 연결할 수 없을 때만 푸터에 알린다', async () => {
