@@ -41,7 +41,7 @@ export function LoginPage() {
       if (err instanceof ApiError && err.status === 403) {
         setUnverified(true);
         setError(
-          '메일 인증이 아직 끝나지 않았습니다. 받은 메일의 링크를 열어 주세요.',
+          '메일 인증이 아직 끝나지 않았습니다. 받은 메일의 링크를 열고 비밀번호를 입력해 주세요.',
         );
       } else {
         setError(

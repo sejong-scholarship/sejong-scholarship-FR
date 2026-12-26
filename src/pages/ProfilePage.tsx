@@ -24,6 +24,7 @@ import { judgmentsKey } from '../api/judgments';
 import { loadClientOnly, saveClientOnly } from '../profile/client-only';
 import {
   findDuplicateRegularTerm,
+  findLimitExceeded,
   toClientOnly,
   toFormValues,
   toProfilePayload,
@@ -133,6 +134,11 @@ function ProfileForm({
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(undefined);
+    const over = findLimitExceeded(values);
+    if (over) {
+      setNotice(over);
+      return;
+    }
     const dup = findDuplicateRegularTerm(values.terms);
     if (dup) {
       setNotice(
