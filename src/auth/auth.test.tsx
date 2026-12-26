@@ -23,13 +23,15 @@ describe('가입', () => {
     expect(screen.queryByText(/세종대학교 메일/)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('이메일'), 'a@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'short');
-    await user.click(screen.getByRole('button', { name: '가입하기' }));
+    await user.click(
+      screen.getByRole('button', { name: '가입하고 인증 메일 받기' }),
+    );
     expect(
       await screen.findByText('비밀번호는 10자 이상이어야 합니다.'),
     ).toBeInTheDocument();
   });
 
-  it('가입하면 "메일을 확인하세요"와 로컬 개발 안내를 보여주고 재발송할 수 있다', async () => {
+  it('가입하면 메일 확인 안내를 개발용 문구 없이 보여주고 재발송할 수 있다', async () => {
     const { requests } = mockApi({
       ...noRefresh,
       'POST /auth/signup': () => json(202),
@@ -39,11 +41,18 @@ describe('가입', () => {
     renderRoute('/signup');
     await user.type(await screen.findByLabelText('이메일'), 'a@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
-    await user.click(screen.getByRole('button', { name: '가입하기' }));
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'long-enough-pw');
+    await user.click(
+      screen.getByRole('button', { name: '가입하고 인증 메일 받기' }),
+    );
     expect(
-      await screen.findByRole('heading', { name: '메일을 확인하세요' }),
+      await screen.findByRole('heading', { level: 1, name: '메일 인증' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/BE 서버 로그/)).toBeInTheDocument();
+    expect(screen.getByText('a@sju.ac.kr')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: '로그인하러 가기' }),
+    ).toHaveAttribute('href', '/login');
+    expect(screen.queryByText(/BE|로컬|개발 환경/)).not.toBeInTheDocument();
     expect(requests.find((r) => r.path === '/auth/signup')?.body).toEqual({
       email: 'a@sju.ac.kr',
       password: 'long-enough-pw',
@@ -67,12 +76,40 @@ describe('가입', () => {
     renderRoute('/signup');
     await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
     await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
-    await user.click(screen.getByRole('button', { name: '가입하기' }));
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'long-enough-pw');
+    await user.click(
+      screen.getByRole('button', { name: '가입하고 인증 메일 받기' }),
+    );
     expect(
-      await screen.findByRole('heading', { name: '메일을 확인하세요' }),
+      await screen.findByRole('heading', { level: 1, name: '메일 인증' }),
     ).toBeInTheDocument();
     expect(requests.find((r) => r.path === '/auth/signup')?.body).toMatchObject(
       { email: 'a@gmail.com' },
+    );
+  });
+
+  it('비밀번호 확인이 다르면 요청하지 않고 오류를 입력과 연결한다', async () => {
+    const { requests } = mockApi(noRefresh);
+    const user = userEvent.setup();
+    renderRoute('/signup');
+    await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
+    await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'long-enough-px');
+    await user.click(
+      screen.getByRole('button', { name: '가입하고 인증 메일 받기' }),
+    );
+    expect(
+      await screen.findByText('비밀번호가 서로 다릅니다.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('비밀번호 확인')).toHaveAccessibleDescription(
+      '비밀번호가 서로 다릅니다.',
+    );
+    expect(requests.some((r) => r.path === '/auth/signup')).toBe(false);
+    // 위쪽 비밀번호를 고쳐 둘이 같아지면 오류도 사라진다
+    await user.clear(screen.getByLabelText('비밀번호'));
+    await user.type(screen.getByLabelText('비밀번호'), 'long-enough-px');
+    await waitFor(() =>
+      expect(screen.queryByText('비밀번호가 서로 다릅니다.')).toBeNull(),
     );
   });
 
@@ -89,7 +126,10 @@ describe('가입', () => {
     const { router } = renderRoute('/signup');
     await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
     await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
-    await user.click(screen.getByRole('button', { name: '가입하기' }));
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'long-enough-pw');
+    await user.click(
+      screen.getByRole('button', { name: '가입하고 인증 메일 받기' }),
+    );
     expect(
       await screen.findByRole('heading', { name: '재학생 인증' }),
     ).toBeInTheDocument();
@@ -107,7 +147,10 @@ describe('가입', () => {
     renderRoute('/signup');
     await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
     await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
-    await user.click(screen.getByRole('button', { name: '가입하기' }));
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'long-enough-pw');
+    await user.click(
+      screen.getByRole('button', { name: '가입하고 인증 메일 받기' }),
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '기존 비밀번호로 로그인해 주세요',
     );
@@ -122,7 +165,10 @@ describe('가입', () => {
     renderRoute('/signup');
     await user.type(await screen.findByLabelText('이메일'), 'a@gmail.com');
     await user.type(screen.getByLabelText('비밀번호'), 'long-enough-pw');
-    await user.click(screen.getByRole('button', { name: '가입하기' }));
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'long-enough-pw');
+    await user.click(
+      screen.getByRole('button', { name: '가입하고 인증 메일 받기' }),
+    );
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
         '요청이 너무 많습니다',
@@ -182,7 +228,7 @@ describe('메일 인증', () => {
     await submit(user, 'long-enough-pw');
     expect(await screen.findByText(/인증이 완료/)).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: '로그인하기' }),
+      screen.getByRole('link', { name: '로그인하러 가기' }),
     ).toBeInTheDocument();
     expect(sent(requests)).toHaveLength(1);
     expect(requests.find((r) => r.path === '/auth/verify-email')?.body).toEqual(
@@ -316,6 +362,9 @@ describe('로그인', () => {
         email: 'a@sju.ac.kr',
       }),
     );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      /^인증 메일을 다시 보냈습니다\.$/,
+    );
   });
 
   it('로그인하면 내비에 계정이 보이고 access token은 메모리에만 있다', async () => {
@@ -336,7 +385,9 @@ describe('로그인', () => {
     );
     await user.type(screen.getByLabelText('비밀번호'), 'whatever-pw-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
-    expect(await screen.findByText(USER.email)).toBeInTheDocument();
+    expect(
+      await screen.findByTitle(new RegExp(`^${USER.email}`)),
+    ).toBeInTheDocument();
     expect(getAccessToken()).toBe('tok-login');
     expect(JSON.stringify(Object.entries(window.localStorage))).not.toContain(
       'tok-login',
@@ -378,7 +429,9 @@ describe('로그인', () => {
     });
     const user = userEvent.setup();
     renderRoute('/');
-    expect(await screen.findByText(USER.email)).toBeInTheDocument();
+    expect(
+      await screen.findByTitle(new RegExp(`^${USER.email}`)),
+    ).toBeInTheDocument();
     const refresh = requests.find((r) => r.path === '/auth/refresh');
     expect(refresh).toBeDefined();
     await user.click(screen.getByRole('button', { name: '로그아웃' }));
@@ -473,7 +526,7 @@ describe('401 → refresh → 재요청', () => {
         broken ? apiError(401, 'UNAUTHORIZED', 'x') : json(200, USER),
     });
     renderRoute('/');
-    await screen.findByText(USER.email);
+    await screen.findByTitle(new RegExp(`^${USER.email}`));
     broken = true;
     await expect(
       apiRequest('GET', '/me', { auth: true }),

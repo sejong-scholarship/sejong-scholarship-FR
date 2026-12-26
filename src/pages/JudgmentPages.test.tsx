@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { saveClientOnly } from '../profile/client-only';
 import { loggedInHandlers } from '../test/auth-fixtures';
 import { USER } from '../test/auth-fixtures';
@@ -105,6 +105,21 @@ describe('목록 맞춤 판정', () => {
     ).toBeInTheDocument();
   });
 
+  it('판정 화면 배너에 받은 공고 전체의 판정 건수를 보여준다', async () => {
+    api();
+    renderRoute('/');
+    await screen.findByText('지원가능장학');
+    expect(
+      screen.getByRole('heading', { level: 1, name: '공고 목록' }),
+    ).toBeInTheDocument();
+    const stats = within(screen.getByRole('list', { name: '판정 요약' }));
+    expect(stats.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1지원 가능',
+      '2확인 필요',
+      '4전체',
+    ]);
+  });
+
   it('판정 필터를 바꾸면 지원 불가도 볼 수 있고, 기존 구분 필터는 서버로 간다', async () => {
     const { requests } = api();
     const user = userEvent.setup();
@@ -185,7 +200,7 @@ describe('목록 맞춤 판정', () => {
     expect(screen.getByText('지원가능장학')).toBeInTheDocument();
     expect(screen.queryByText('지원 가능')).toBeNull();
     expect(screen.queryByLabelText('맞춤 판정')).toBeNull();
-    expect(screen.getByRole('link', { name: '프로필을 입력' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '프로필 입력' })).toHaveAttribute(
       'href',
       '/profile',
     );
@@ -278,11 +293,11 @@ const detailApi = (jd: object = detailJudgment) =>
   });
 
 describe('상세 조건별 판정', () => {
-  it('조건 표에 요약·판정·이유·근거를 보여주고 any_of는 묶음으로 보여준다', async () => {
+  it('조건 목록에 요약·판정·이유·근거를 보여주고 any_of는 묶음으로 보여준다', async () => {
     saveClientOnly(USER.id, { income_bracket: 5 });
     detailApi();
     renderRoute(`/scholarships/${A.id}`);
-    const table = await screen.findByRole('table', { name: '조건별 판정' });
+    const table = await screen.findByRole('list', { name: '조건별 판정' });
     expect(
       within(table).getByText('직전학기 평점 3.2 < 기준 3.5'),
     ).toBeInTheDocument();
@@ -314,7 +329,7 @@ describe('상세 조건별 판정', () => {
     const user = userEvent.setup();
     renderRoute(`/scholarships/${A.id}`);
     const body = await screen.findByTestId('notice-body');
-    await screen.findByRole('table', { name: '조건별 판정' });
+    await screen.findByRole('list', { name: '조건별 판정' });
     const marks = body.querySelectorAll('mark');
     expect(marks.length).toBeGreaterThanOrEqual(2);
     expect(marks[0]).toHaveTextContent('직전학기 평점 3.5점 이상인 자');
@@ -352,7 +367,7 @@ describe('상세 조건별 판정', () => {
       }),
     );
     renderRoute(`/scholarships/${A.id}`);
-    const table = await screen.findByRole('table', { name: '조건별 판정' });
+    const table = await screen.findByRole('list', { name: '조건별 판정' });
     expect(within(table).getByText('불충족')).toBeInTheDocument();
     expect(screen.getByText('종합 결과').parentElement).toHaveTextContent(
       '지원 불가',
@@ -387,9 +402,12 @@ describe('상세 조건별 판정', () => {
     });
     renderRoute(`/scholarships/${A.id}`);
     expect(
-      await screen.findByText(/조건별 맞춤 판정을 볼 수 있습니다/),
+      await screen.findByText(/이 공고의 맞춤 판정을 볼 수 있습니다/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list', { name: '조건별 판정' })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: '내 조건으로 보기' }),
+    ).toHaveAttribute('href', '/login');
   });
 
   it('프로필이 없으면(PROFILE_NOT_FOUND) 프로필 입력을 안내한다', async () => {
@@ -400,8 +418,41 @@ describe('상세 조건별 판정', () => {
     });
     renderRoute(`/scholarships/${A.id}`);
     expect(
-      await screen.findByRole('link', { name: '프로필을 입력' }),
-    ).toBeInTheDocument();
+      await screen.findByRole('link', { name: '내 조건으로 보기' }),
+    ).toHaveAttribute('href', '/profile');
+  });
+});
+
+describe('접힌 본문', () => {
+  it('길면 펼치기 버튼을 보여주고, 근거를 누르면 펼친 뒤 이동한다', async () => {
+    const height = vi
+      .spyOn(Element.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(1000);
+    detailApi();
+    const user = userEvent.setup();
+    renderRoute(`/scholarships/${A.id}`);
+    const toggle = await screen.findByRole('button', {
+      name: '본문 전체 펼치기',
+    });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const body = screen.getByTestId('notice-body');
+    expect(body).toHaveClass('overflow-hidden');
+
+    let clippedAtScroll: boolean | undefined;
+    Element.prototype.scrollIntoView = () => {
+      clippedAtScroll = body.classList.contains('overflow-hidden');
+    };
+    await user.click(
+      await screen.findByRole('button', {
+        name: '직전학기 평점 3.5점 이상인 자',
+      }),
+    );
+    expect(clippedAtScroll).toBe(false);
+    expect(screen.getByRole('button', { name: '본문 접기' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    height.mockRestore();
   });
 });
 
@@ -421,7 +472,7 @@ describe('브라우저 전용 값은 서버로 가지 않는다', () => {
     renderRoute('/');
     await screen.findByText('지원가능장학');
     await user.click(screen.getByRole('link', { name: '지원가능장학' }));
-    await screen.findByRole('table', { name: '조건별 판정' });
+    await screen.findByRole('list', { name: '조건별 판정' });
     expect(requests.length).toBeGreaterThan(3);
     for (const r of requests) {
       const text =

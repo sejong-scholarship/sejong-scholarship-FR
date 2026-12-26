@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
 import { authErrorMessage, resendVerification } from '../../api/auth';
 import { useAuth } from '../../auth/AuthContext';
@@ -10,6 +10,7 @@ import {
   inputClass,
   subButtonClass,
 } from '../../components/Field';
+import { AccountPage, AccountPrompt } from './AuthParts';
 
 type Values = { email: string; password: string };
 
@@ -58,24 +59,26 @@ export function LoginPage() {
     setNote(undefined);
     try {
       await resendVerification(getValues('email').trim());
-      setNote(
-        '인증 메일을 다시 보냈습니다. (로컬에서는 BE 로그에 링크가 찍힙니다)',
-      );
+      setNote('인증 메일을 다시 보냈습니다.');
     } catch (err) {
       setNote(authErrorMessage(err, '다시 보내지 못했습니다.'));
     }
   };
 
   return (
-    <section className="mx-auto max-w-sm">
-      <h1 className="mb-4 text-xl font-bold">로그인</h1>
-      <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-3">
+    <AccountPage title="로그인">
+      <form
+        onSubmit={(e) => void onSubmit(e)}
+        noValidate
+        className="flex flex-col gap-5"
+      >
         <Field id="login-email" label="이메일" error={errors.email?.message}>
           <input
             id="login-email"
             type="email"
             autoComplete="email"
-            className={inputClass}
+            placeholder="name@example.com"
+            className={`${inputClass} font-num`}
             aria-invalid={errors.email ? true : undefined}
             {...register('email', {
               validate: (v) => v.trim() !== '' || '메일 주소를 입력하세요.',
@@ -91,6 +94,7 @@ export function LoginPage() {
             id="login-password"
             type="password"
             autoComplete="current-password"
+            placeholder="비밀번호"
             className={inputClass}
             aria-invalid={errors.password ? true : undefined}
             {...register('password', {
@@ -99,7 +103,7 @@ export function LoginPage() {
           />
         </Field>
         {error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-[13px] text-brand">
             {error}
           </p>
         )}
@@ -113,19 +117,19 @@ export function LoginPage() {
           </button>
         )}
         {note && (
-          <p role="status" className="text-sm text-gray-700">
+          <p role="status" className="text-[13px] text-muted">
             {note}
           </p>
         )}
-        <div className="flex items-center gap-3">
-          <button type="submit" disabled={isSubmitting} className={buttonClass}>
-            {isSubmitting ? '로그인 중…' : '로그인'}
-          </button>
-          <Link to="/signup" className="text-sm underline">
-            회원가입
-          </Link>
-        </div>
+        <button type="submit" disabled={isSubmitting} className={buttonClass}>
+          {isSubmitting ? '로그인 중…' : '로그인'}
+        </button>
+        <AccountPrompt
+          question="아직 계정이 없나요?"
+          to="/signup"
+          label="회원가입"
+        />
       </form>
-    </section>
+    </AccountPage>
   );
 }

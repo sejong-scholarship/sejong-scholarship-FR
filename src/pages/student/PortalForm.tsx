@@ -57,9 +57,9 @@ export function PortalForm({
       noValidate
       autoComplete="off"
       aria-label="포털 인증"
-      className="space-y-3"
+      className="flex flex-col gap-5"
     >
-      <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">
+      <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted">
         <li>비밀번호는 인증에만 한 번 쓰고 저장하지 않습니다.</li>
         <li>여러 번 틀리면 포털 계정이 잠길 수 있습니다.</li>
       </ul>
@@ -99,7 +99,7 @@ export function PortalForm({
         />
       </Field>
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-[13px] text-brand">
           {error}
         </p>
       )}

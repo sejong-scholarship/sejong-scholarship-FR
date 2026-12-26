@@ -1,3 +1,5 @@
+import { subButtonClass } from '../Field';
+
 type Props = {
   title?: string;
   message?: string;
@@ -13,16 +15,12 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="rounded border border-red-200 bg-red-50 p-4 text-center"
+      className="flex flex-col items-start gap-2.5 border-b border-line py-5"
     >
-      <p className="font-medium text-red-800">{title}</p>
-      <p className="mt-1 text-sm text-red-700">{message}</p>
+      <p className="text-[16px] font-bold">{title}</p>
+      <p className="leading-[21px]">{message}</p>
       {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-3 rounded bg-red-700 px-3 py-1 text-sm text-white hover:bg-red-800"
-        >
+        <button type="button" onClick={onRetry} className={subButtonClass}>
           다시 시도
         </button>
       )}

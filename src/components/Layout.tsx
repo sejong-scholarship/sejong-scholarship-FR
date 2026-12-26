@@ -1,86 +1,171 @@
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import avatarUnverified from '../assets/avatar-unverified.png';
+import avatarVerified from '../assets/avatar-verified.png';
+import chevronDown from '../assets/icons/account-chevron-down.svg';
+import calendarActive from '../assets/icons/tab-calendar-active.svg';
+import calendarIcon from '../assets/icons/tab-calendar.svg';
+import documentActive from '../assets/icons/tab-document-active.svg';
+import documentIcon from '../assets/icons/tab-document.svg';
+import userActive from '../assets/icons/tab-user-active.svg';
+import userIcon from '../assets/icons/tab-user.svg';
 import { useAuth } from '../auth/AuthContext';
 import { AuthProvider } from '../auth/AuthProvider';
 import { ServerStatus } from './ServerStatus';
 
+// 관리자 화면은 메뉴에 넣지 않는다. 주소(/admin)로 들어간다.
 const navItems = [
-  { to: '/', label: '공고', end: true },
-  { to: '/calendar', label: '마감 캘린더', end: false },
-  { to: '/profile', label: '프로필', end: false },
-  { to: '/admin', label: '관리자', end: false },
+  {
+    to: '/',
+    label: '공고',
+    tab: '공고',
+    icon: documentIcon,
+    activeIcon: documentActive,
+    // 공고 상세도 "공고" 메뉴에 속한다
+    also: '/scholarships/',
+  },
+  {
+    to: '/calendar',
+    label: '마감 캘린더',
+    tab: '캘린더',
+    icon: calendarIcon,
+    activeIcon: calendarActive,
+  },
+  {
+    to: '/profile',
+    label: '프로필',
+    tab: '프로필',
+    icon: userIcon,
+    activeIcon: userActive,
+    // 재학생 인증은 프로필을 쓰기 위한 앞 단계다
+    also: '/verify-student',
+  },
 ];
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  isActive ? 'font-semibold underline' : 'hover:underline';
+const accountButtonClass =
+  'flex h-9 w-[84px] items-center justify-center rounded bg-brand text-[14px] font-bold text-white hover:bg-brand-dark';
 
-function AuthNav() {
+/** 로그인·로그아웃 버튼과 인증 상태를 보여주는 고양이 */
+function Account() {
   const { status, user, logout } = useAuth();
   const navigate = useNavigate();
   if (status === 'loading') return null;
-  if (status === 'anonymous') {
-    return (
-      <div className="ml-auto flex gap-3 text-sm">
-        <NavLink to="/login" className={linkClass}>
-          로그인
-        </NavLink>
-        <NavLink to="/signup" className={linkClass}>
-          회원가입
-        </NavLink>
-      </div>
-    );
-  }
+  const verified = Boolean(user?.studentVerification);
+  const my =
+    status === 'anonymous'
+      ? { to: '/login', label: '내 계정 (로그인 필요)' }
+      : verified
+        ? { to: '/profile', label: '내 프로필 (재학생 인증됨)' }
+        : { to: '/verify-student', label: '재학생 인증 필요' };
   return (
-    <div className="ml-auto flex items-center gap-3 text-sm">
-      <span aria-label="로그인한 계정">{user?.email}</span>
-      <NavLink
-        to="/verify-student"
-        className={
-          user?.studentVerification
-            ? 'rounded bg-green-100 px-2 py-0.5 text-green-900'
-            : 'rounded bg-amber-100 px-2 py-0.5 text-amber-900'
-        }
+    <div className="flex items-center gap-2 md:gap-3">
+      {status === 'anonymous' ? (
+        <Link to="/login" className={accountButtonClass}>
+          로그인
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void logout().then(() => navigate('/'))}
+          className={accountButtonClass}
+        >
+          로그아웃
+        </button>
+      )}
+      <Link
+        to={my.to}
+        aria-label={my.label}
+        title={user ? `${user.email} · ${my.label}` : my.label}
+        className="flex h-11 w-[60px] items-center justify-center gap-1"
       >
-        {user?.studentVerification ? '재학생 인증됨' : '재학생 인증 필요'}
-      </NavLink>
-      <button
-        type="button"
-        onClick={() => void logout().then(() => navigate('/'))}
-        className="rounded border border-gray-300 px-2 py-0.5 hover:bg-gray-100"
-      >
-        로그아웃
-      </button>
+        <img
+          src={verified ? avatarVerified : avatarUnverified}
+          alt=""
+          className="size-9 object-contain"
+        />
+        <img src={chevronDown} alt="" />
+      </Link>
     </div>
   );
 }
 
+function useActive() {
+  const { pathname } = useLocation();
+  return (item: (typeof navItems)[number]) =>
+    pathname === item.to ||
+    (item.to !== '/' && pathname.startsWith(`${item.to}/`)) ||
+    Boolean(item.also && pathname.startsWith(item.also));
+}
+
 export function Layout() {
+  const isActive = useActive();
   return (
     <AuthProvider>
-      <div className="flex min-h-screen flex-col">
-        <header className="border-b border-gray-200">
-          <nav
-            aria-label="주요 메뉴"
-            className="mx-auto flex max-w-4xl flex-wrap items-center gap-4 p-4"
-          >
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={linkClass}
+      <div className="flex min-h-dvh flex-col">
+        <header className="border-b border-line bg-white px-4 md:px-6">
+          <div className="mx-auto flex h-[60px] max-w-[1040px] items-center justify-between md:h-[76px]">
+            <div className="flex items-center gap-8">
+              <Link to="/" className="text-[17px] font-bold whitespace-nowrap">
+                세종 장학 매칭
+              </Link>
+              <nav
+                aria-label="주요 메뉴"
+                className="hidden items-center gap-2 md:flex"
               >
-                {item.label}
-              </NavLink>
-            ))}
-            <AuthNav />
-          </nav>
+                {navItems.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    aria-current={isActive(item) ? 'page' : undefined}
+                    className={`border-b-2 px-4 py-[9px] text-[15px] whitespace-nowrap ${
+                      isActive(item)
+                        ? 'border-brand font-bold text-brand'
+                        : 'border-transparent font-medium hover:text-brand'
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+            <Account />
+          </div>
         </header>
-        <main className="mx-auto w-full max-w-4xl flex-1 p-4">
+        <main className="w-full flex-1">
           <Outlet />
         </main>
-        <footer className="border-t border-gray-200 p-4 text-center text-xs text-gray-500">
-          <ServerStatus />
+        {/* 모바일에서는 서버에 문제가 있을 때만 보인다 */}
+        <footer className="hidden bg-ink px-4 py-3 has-data-server-status:block md:block md:px-6 md:py-7">
+          <div className="mx-auto flex max-w-[1040px] flex-col gap-1.5 text-[12px] text-footer-sub">
+            <p className="hidden text-[14px] font-bold text-white md:block">
+              세종 장학 매칭
+            </p>
+            <p className="hidden md:block">
+              판정은 참고용입니다. 최종 자격 여부는 담당 부서 또는 공고 원문에서
+              확인하세요.
+            </p>
+            <ServerStatus />
+          </div>
         </footer>
+        <nav
+          aria-label="하단 메뉴"
+          className="sticky bottom-0 z-10 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          {navItems.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              aria-current={isActive(item) ? 'page' : undefined}
+              className={`flex h-[63px] flex-1 flex-col items-center justify-center gap-1 text-[13px] ${
+                isActive(item)
+                  ? 'font-bold text-brand'
+                  : 'font-medium text-muted'
+              }`}
+            >
+              <img src={isActive(item) ? item.activeIcon : item.icon} alt="" />
+              {item.tab}
+            </Link>
+          ))}
+        </nav>
       </div>
     </AuthProvider>
   );

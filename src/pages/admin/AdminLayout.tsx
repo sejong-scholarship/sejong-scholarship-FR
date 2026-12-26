@@ -63,7 +63,10 @@ export function AdminLayout() {
   return (
     <AdminSessionContext value={context}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="관리자 메뉴" className="flex gap-4 text-sm">
+        <nav
+          aria-label="관리자 메뉴"
+          className="flex flex-wrap gap-x-4 gap-y-1 text-sm whitespace-nowrap"
+        >
           <NavLink to="/admin" end className={linkClass}>
             관리자 홈
           </NavLink>

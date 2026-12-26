@@ -34,18 +34,13 @@ export function SjuEmailForm({
 
   if (sentTo)
     return (
-      <div className="space-y-2" role="status">
-        <h3 className="font-semibold">메일을 확인하세요</h3>
-        <p className="text-sm">
-          <strong>{sentTo}</strong>로 인증 링크를 보냈습니다. 링크를 열면 재학생
-          인증이 완료됩니다. 학과·학년은 프로필에서 직접 입력하세요.
+      <div className="flex flex-col gap-2 text-[14px]" role="status">
+        <h3 className="font-bold">메일을 확인하세요</h3>
+        <p>
+          <strong className="font-num">{sentTo}</strong>로 인증 링크를
+          보냈습니다. 링크를 열면 재학생 인증이 완료됩니다. 학과·학년은
+          프로필에서 직접 입력하세요.
         </p>
-        {import.meta.env.DEV && (
-          <p className="rounded bg-gray-100 p-2 text-sm text-gray-700">
-            개발 환경 안내: 로컬에서는 메일이 실제로 나가지 않고, BE 서버 로그에
-            인증 링크가 출력됩니다.
-          </p>
-        )}
       </div>
     );
 
@@ -54,7 +49,7 @@ export function SjuEmailForm({
       onSubmit={(e) => void onSubmit(e)}
       noValidate
       aria-label="학교 메일 인증"
-      className="space-y-3"
+      className="flex flex-col gap-5"
     >
       <Field
         id="sju-email"
@@ -67,7 +62,7 @@ export function SjuEmailForm({
           type="email"
           autoComplete="email"
           placeholder="student@sju.ac.kr"
-          className={inputClass}
+          className={`${inputClass} font-num`}
           aria-invalid={errors.sjuEmail ? true : undefined}
           {...register('sjuEmail', {
             validate: (v) =>
@@ -77,7 +72,7 @@ export function SjuEmailForm({
         />
       </Field>
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-[13px] text-brand">
           {error}
         </p>
       )}
