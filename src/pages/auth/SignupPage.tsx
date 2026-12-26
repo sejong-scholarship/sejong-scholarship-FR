@@ -193,6 +193,17 @@ export function SignupPage() {
             {error}
           </p>
         )}
+        <p className="text-[13px] text-muted">
+          가입하면 만 14세 이상이며{' '}
+          <Link to="/terms" target="_blank" className="font-medium underline">
+            이용약관
+          </Link>
+          에 동의하는 것으로 봅니다. 개인정보를 어떻게 다루는지는{' '}
+          <Link to="/privacy" target="_blank" className="font-medium underline">
+            개인정보 처리방침
+          </Link>
+          에 있습니다.
+        </p>
         <button type="submit" disabled={isSubmitting} className={buttonClass}>
           {isSubmitting ? '가입 중…' : '가입하고 인증 메일 받기'}
         </button>

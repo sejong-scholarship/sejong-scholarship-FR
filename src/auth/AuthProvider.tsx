@@ -76,9 +76,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient, forgetUser]);
 
+  const withdraw = useCallback(
+    async (password: string, onDone: () => void) => {
+      await authApi.withdraw(password);
+      onDone();
+      forgetUser();
+      queryClient.removeQueries({ queryKey: ['me'] });
+      setState({ status: 'anonymous', user: null });
+    },
+    [queryClient, forgetUser],
+  );
+
   const value = useMemo(
-    () => ({ ...state, login, logout, refreshUser }),
-    [state, login, logout, refreshUser],
+    () => ({ ...state, login, logout, withdraw, refreshUser }),
+    [state, login, logout, withdraw, refreshUser],
   );
   return <AuthContext value={value}>{children}</AuthContext>;
 }
