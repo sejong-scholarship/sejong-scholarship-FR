@@ -49,6 +49,7 @@ describe('라우팅', () => {
     ['/verify-student-email', '학교 메일 인증'],
     ['/profile', '프로필'],
     ['/calendar', '마감 캘린더'],
+    ['/withdraw', '회원 탈퇴'],
     ['/terms', '이용약관'],
     ['/privacy', '개인정보 처리방침'],
     ['/admin', '관리자'],

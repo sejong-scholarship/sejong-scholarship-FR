@@ -85,8 +85,8 @@ export function TermsPage() {
 
       <Section title="제9조 (탈퇴)">
         <p>
-          이용자는 언제든지 아래 문의처로 탈퇴를 요청할 수 있습니다. 탈퇴하면
-          개인정보를{' '}
+          이용자는 언제든지 프로필 화면이나 재학생 인증 화면의 "회원 탈퇴"에서
+          탈퇴할 수 있습니다. 탈퇴하면 개인정보를{' '}
           <Link to="/privacy" className="underline">
             개인정보 처리방침
           </Link>

@@ -61,6 +61,12 @@ export async function logout(): Promise<void> {
   }
 }
 
+/** 탈퇴 (ME-4). 비밀번호가 틀리면 401 INVALID_CREDENTIALS. */
+export async function withdraw(password: string): Promise<void> {
+  await apiRequest<void>('DELETE', '/me', { auth: true, body: { password } });
+  endSession();
+}
+
 export function fetchMe(): Promise<Me> {
   return apiRequest<Me>('GET', '/me', { auth: true });
 }

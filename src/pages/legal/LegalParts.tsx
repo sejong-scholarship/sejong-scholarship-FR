@@ -105,7 +105,6 @@ export function Table({
 }
 
 export function ContactEmail() {
-  if (!CONTACT_EMAIL) return <>준비 중</>;
   return (
     <a href={`mailto:${CONTACT_EMAIL}`} className="font-num underline">
       {CONTACT_EMAIL}

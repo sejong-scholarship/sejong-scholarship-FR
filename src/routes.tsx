@@ -16,6 +16,7 @@ import { AdminStructuringPage } from './pages/admin/AdminStructuringPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SignupPage } from './pages/auth/SignupPage';
+import { WithdrawPage } from './pages/auth/WithdrawPage';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage';
 import { LazyProfilePage } from './pages/LazyProfilePage';
 import { PrivacyPage } from './pages/legal/PrivacyPage';
@@ -51,6 +52,7 @@ export const routes: RouteObject[] = [
           },
         ],
       },
+      { path: 'withdraw', element: <WithdrawPage /> },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'terms', element: <TermsPage /> },
       { path: 'privacy', element: <PrivacyPage /> },
