@@ -174,6 +174,9 @@ export function VerifyStudentPage() {
             공고 목록은 볼 수 있습니다.
           </p>
         )}
+        {user && (
+          <p className="text-[13px] text-muted">로그인한 계정: {user.email}</p>
+        )}
       </PageContent>
     </>
   );

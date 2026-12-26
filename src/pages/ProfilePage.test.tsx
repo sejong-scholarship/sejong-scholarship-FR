@@ -1,4 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { USER } from '../test/auth-fixtures';
@@ -10,6 +16,7 @@ import {
   SAMPLE_ROWS,
   type FakeRow,
 } from '../test/transcript-fixtures';
+import { profileKey } from '../api/profile';
 import { loadClientOnly } from '../profile/client-only';
 
 const FORBIDDEN = [
@@ -706,5 +713,159 @@ describe('프로필 단계', () => {
     expect(
       await screen.findByRole('link', { name: '재학생 인증 정보' }),
     ).toHaveAttribute('href', '/verify-student');
+  });
+
+  it('저장하는 동안에는 단계 이동과 입력을 막아 실패 안내를 놓치지 않는다', async () => {
+    let fail = () => {};
+    mockApi({
+      ...loggedInHandlers(),
+      'GET /me/profile': () => apiError(404, 'NOT_FOUND', '없음'),
+      'PUT /me/profile': () =>
+        new Promise((resolve) => {
+          fail = () => resolve(apiError(500, 'INTERNAL', '잠시 뒤 다시'));
+        }),
+    });
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await save(user);
+    await screen.findByRole('button', { name: '저장 중…' });
+    expect(
+      screen.getByLabelText('소득분위 (0~10, 선택)').closest('[inert]'),
+    ).not.toBeNull();
+    await goTo(user, '학적');
+    expect(current()).toHaveAccessibleName('소득');
+    act(() => fail());
+    expect(await screen.findByText(/저장하지 못했습니다/)).toBeInTheDocument();
+    await goTo(user, '학적');
+    expect(current()).toHaveAccessibleName('학적');
+  });
+
+  it('비워 둔 채 건너뛴 단계에는 완료 표시를 하지 않는다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    const step = (name: string) =>
+      within(screen.getByRole('navigation', { name: '프로필 단계' })).getByRole(
+        'button',
+        { name },
+      );
+    await screen.findByLabelText('재학 상태');
+    await goTo(user, '소득');
+    await waitFor(() => expect(step('학적')).toHaveTextContent('1'));
+    expect(step('성적')).toHaveTextContent('2');
+    await goTo(user, '학적');
+    await fillBasics(user);
+    await next(user);
+    expect(step('학적')).toHaveTextContent('✓');
+  });
+
+  it('가져온 성적을 반영하지 않고 넘어가려 하면 알려준다', async () => {
+    const { requests } = setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await goTo(user, '성적');
+    const bytes = makeFakeTranscriptXlsx(SAMPLE_ROWS);
+    await user.upload(
+      await screen.findByLabelText('기이수성적 엑셀 가져오기'),
+      new File([bytes as BlobPart], 'x.xlsx'),
+    );
+    await screen.findByRole('table', { name: '학기별 계산 결과' });
+    await next(user);
+    expect(current()).toHaveAccessibleName('성적');
+    expect(
+      screen.getByText(/가져온 성적을 아직 반영하지 않았습니다/),
+    ).toBeInTheDocument();
+    await save(user);
+    await waitFor(() => expect(current()).toHaveAccessibleName('성적'));
+    expect(requests.some((r) => r.method === 'PUT')).toBe(false);
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(
+      screen.queryByText(/가져온 성적을 아직 반영하지 않았습니다/),
+    ).toBeNull();
+    await next(user);
+    expect(current()).toHaveAccessibleName('거주지');
+  });
+
+  it('한글 조합을 끝내는 Enter로는 재수강 과목이 추가되지 않는다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await goTo(user, '성적');
+    const bytes = makeFakeTranscriptXlsx(SAMPLE_ROWS);
+    await user.upload(
+      await screen.findByLabelText('기이수성적 엑셀 가져오기'),
+      new File([bytes as BlobPart], 'x.xlsx'),
+    );
+    await user.click(await screen.findByRole('radio', { name: '예' }));
+    const name = screen.getByLabelText('과목명');
+    fireEvent.keyDown(name, { key: 'Enter', isComposing: true });
+    expect(screen.queryByText(/원래 들은 년도를 입력/)).toBeNull();
+    fireEvent.keyDown(name, { key: 'Enter' });
+    expect(screen.getByText(/원래 들은 년도를 입력/)).toBeInTheDocument();
+  });
+
+  it('두 단계에 오류가 있으면 앞 단계의 입력에 포커스를 준다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await goTo(user, '거주지');
+    await user.type(screen.getByLabelText('등록금 (원)'), '많음');
+    await goTo(user, '성적');
+    await user.click(screen.getByRole('button', { name: '학기 직접 추가' }));
+    await user.type(screen.getByLabelText('1번째 학기 년도'), '2026');
+    await user.type(screen.getByLabelText('1번째 학기 평점'), '9');
+    await save(user);
+    await waitFor(() => expect(current()).toHaveAccessibleName('성적'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('1번째 학기 평점')).toHaveFocus(),
+    );
+  });
+
+  it('프로필을 다시 불러오다 실패해도 입력하던 값을 지우지 않는다', async () => {
+    let down = false;
+    mockApi({
+      ...loggedInHandlers(),
+      'GET /me/profile': () =>
+        down
+          ? apiError(500, 'INTERNAL', '오류')
+          : apiError(404, 'PROFILE_NOT_FOUND', '없음'),
+    });
+    const user = userEvent.setup();
+    const { queryClient } = renderRoute('/profile');
+    await fillBasics(user);
+    down = true;
+    await act(() => queryClient.refetchQueries({ queryKey: profileKey }));
+    expect(queryClient.getQueryState(profileKey)?.status).toBe('error');
+    expect(screen.getByLabelText('학년')).toHaveValue('3');
+  });
+
+  it('포털에서 미리 채운 값은 저장한 뒤 다시 쓰지 않는다', async () => {
+    const { saved } = setup();
+    const user = userEvent.setup();
+    const { router } = renderRoute('/');
+    await act(() =>
+      router.navigate('/profile', {
+        state: {
+          prefill: {
+            departments: ['history'],
+            gradeLevel: 3,
+            enrollmentStatus: 'enrolled',
+          },
+        },
+      }),
+    );
+    const grade = await screen.findByLabelText('학년');
+    expect(grade).toHaveValue('3');
+    await user.clear(grade);
+    await user.type(grade, '4');
+    await save(user);
+    await savedTitle();
+    expect(saved()).toMatchObject({ grade_level: 4 });
+    await waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(router.state.location.pathname).toBe('/profile');
+    await savedTitle();
   });
 });

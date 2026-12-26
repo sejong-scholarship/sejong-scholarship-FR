@@ -1,6 +1,7 @@
 import {
   useMemo,
   useRef,
+  useEffect,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
@@ -32,6 +33,8 @@ import {
 import type { TermGrade } from '../../profile/types';
 
 type Props = {
+  /** 가져온 성적을 검토하는 동안 true */
+  onReviewing: (active: boolean) => void;
   onApply: (terms: TermGrade[], cumulativeGpa: number | undefined) => void;
 };
 
@@ -59,7 +62,7 @@ const emptyRetake = {
 };
 
 /** PRD-004 성적 엑셀 가져오기. 파일은 브라우저에서만 읽고 서버로 보내지 않는다. */
-export function GradeImport({ onApply }: Props) {
+export function GradeImport({ onApply, onReviewing }: Props) {
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [error, setError] = useState<string>();
   const [issues, setIssues] = useState<RowIssue[]>([]);
@@ -69,6 +72,8 @@ export function GradeImport({ onApply }: Props) {
   const [retakes, setRetakes] = useState<RetakeEntry[]>([]);
   const [draft, setDraft] = useState(emptyRetake);
   const [draftError, setDraftError] = useState<string>();
+  const reviewing = courses !== null;
+  useEffect(() => onReviewing(reviewing), [reviewing, onReviewing]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const rows = useMemo(
@@ -348,6 +353,8 @@ export function GradeImport({ onApply }: Props) {
             onKeyDown={(e) => {
               if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement))
                 return;
+              // 한글 조합을 끝내는 Enter는 추가가 아니다
+              if (e.nativeEvent.isComposing) return;
               e.preventDefault();
               addRetake();
             }}

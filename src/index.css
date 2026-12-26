@@ -49,6 +49,18 @@
     outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
+
+  /* 빨간 배너 위에서는 브랜드색 테두리가 보이지 않는다 */
+  .hero-banner :focus-visible {
+    outline-color: #fff;
+  }
+
+  /* 모바일 하단 메뉴가 초점이 간 입력을 가리지 않게 한다 */
+  @media (width < 48rem) {
+    html {
+      scroll-padding-bottom: 88px;
+    }
+  }
 }
 
 /* 상단 배너 곡면. 낮은 배너는 아래쪽 기준으로 잘린다 */

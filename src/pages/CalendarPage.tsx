@@ -145,9 +145,11 @@ export function CalendarPage() {
             ? undefined
             : !personalized
               ? '지금은 전체 공고의 마감일을 보여줍니다.'
-              : filter === 'default' || filter === 'eligible'
-                ? '지원 가능한 공고의 마감일만 모았어요.'
-                : '선택한 판정의 공고 마감일을 모았어요.'
+              : filter === 'default'
+                ? '지원 가능하거나 확인이 필요한 공고의 마감일을 모았어요.'
+                : filter === 'eligible'
+                  ? '지원 가능한 공고의 마감일만 모았어요.'
+                  : '선택한 판정의 공고 마감일을 모았어요.'
         }
       />
       <PageContent>
@@ -449,7 +451,7 @@ function MonthGrid({
                     ? 'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-brand font-bold text-white'
                     : cell.inMonth
                       ? ''
-                      : 'text-placeholder'
+                      : 'text-muted'
                 }`}
               >
                 {cell.day}

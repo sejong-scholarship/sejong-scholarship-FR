@@ -39,9 +39,11 @@ const headers = [
 
 export function GradesStep({
   current,
+  onReviewing,
   onImported,
 }: {
   current: number;
+  onReviewing: (active: boolean) => void;
   onImported: () => void;
 }) {
   const {
@@ -72,7 +74,7 @@ export function GradesStep({
 
   return (
     <StepSection index={1} current={current} title="학기별 성적">
-      <GradeImport onApply={applyImport} />
+      <GradeImport onApply={applyImport} onReviewing={onReviewing} />
       {terms.fields.length === 0 ? (
         <p className="text-muted">입력된 학기가 없습니다.</p>
       ) : (

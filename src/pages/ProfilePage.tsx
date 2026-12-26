@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { FormProvider, useForm } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
@@ -46,6 +46,9 @@ function ProfileHero({ children }: { children?: ReactNode }) {
 const limitStep = (message: string) =>
   message.startsWith('학과') ? 0 : message.startsWith('학기') ? 1 : 3;
 
+const REVIEWING =
+  '가져온 성적을 아직 반영하지 않았습니다. "확인하고 프로필에 반영"이나 "취소"를 눌러 주세요.';
+
 type Notice = { step: number; text: string; error?: boolean };
 
 function ProfileForm({
@@ -72,6 +75,10 @@ function ProfileForm({
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const [storageBlocked, setStorageBlocked] = useState(false);
+  /** 검증을 통과한 단계. 저장된 프로필은 이미 통과한 값이다. */
+  const [passed, setPassed] = useState(() => STEPS.map(() => server !== null));
+  /** 가져온 성적을 아직 반영하지 않고 검토하는 중 */
+  const [reviewing, setReviewing] = useState(false);
 
   const mutation = useMutation({
     mutationFn: saveProfile,
@@ -87,14 +94,41 @@ function ProfileForm({
     document.getElementById(stepTitleId(next))?.focus();
   };
 
+  const markPassed = (at: number, ok: boolean) =>
+    setPassed((prev) => prev.map((v, i) => (i === at ? ok : v)));
+
+  /** 단계 표시줄과 "이전"은 막지 않고 옮기되, 떠난 단계가 올바른지 기록한다 */
+  const jumpTo = (next: number) => {
+    // 저장 중에 옮기면 실패 안내를 놓친다
+    if (mutation.isPending) return;
+    const left = step;
+    goTo(next);
+    if (left !== next)
+      void form.trigger(STEPS[left]?.fields).then((ok) => markPassed(left, ok));
+  };
+
+  const showReviewing = () => {
+    setNotice({ step: 1, text: REVIEWING, error: true });
+    goTo(1);
+  };
+
+  const onReviewing = useCallback((active: boolean) => {
+    setReviewing(active);
+    if (!active) setNotice((n) => (n?.text === REVIEWING ? undefined : n));
+  }, []);
+
   const goNext = async () => {
     const ok = await form.trigger(STEPS[step]?.fields, { shouldFocus: true });
-    if (ok) goTo(step + 1);
+    markPassed(step, ok);
+    if (!ok) return;
+    if (step === 1 && reviewing) return showReviewing();
+    goTo(step + 1);
   };
 
   const submit = handleSubmit(
     async (values) => {
       setNotice(undefined);
+      if (reviewing) return showReviewing();
       const block = (at: number, text: string) => {
         setNotice({ step: at, text, error: true });
         goTo(at);
@@ -113,6 +147,8 @@ function ProfileForm({
         await mutation.mutateAsync(toProfilePayload(values, server));
         flushSync(() => setSaved(true));
         document.getElementById('profile-saved-title')?.focus();
+        // 포털에서 받아 온 값은 한 번만 쓴다. 남겨 두면 뒤로 왔을 때 저장한 값을 덮는다.
+        if (prefillNotice) void navigate('.', { replace: true, state: null });
       } catch (err) {
         if (isNotVerifiedError(err)) {
           // 서버가 아직 인증 전이라고 하면 인증 화면으로 안내한다
@@ -134,9 +170,14 @@ function ProfileForm({
       }
     },
     (errors) => {
-      // 오류가 있는 첫 단계를 먼저 보여야 react-hook-form이 그 입력에 포커스를 줄 수 있다
-      const at = STEPS.findIndex((s) => s.fields.some((f) => errors[f]));
-      if (at >= 0) flushSync(() => setStep(at));
+      const ok = STEPS.map((s) => !s.fields.some((f) => errors[f]));
+      setPassed(ok);
+      const at = ok.indexOf(false);
+      const target = STEPS[at];
+      if (!target) return;
+      flushSync(() => setStep(at));
+      // react-hook-form은 먼저 등록된(숨은 단계일 수 있는) 입력을 고르므로 이 단계로 좁힌다
+      void form.trigger(target.fields, { shouldFocus: true });
     },
   );
 
@@ -167,13 +208,13 @@ function ProfileForm({
         </>
       ) : (
         <ProfileHero>
-          <StepBars current={step} onSelect={goTo} />
+          <StepBars current={step} passed={passed} onSelect={jumpTo} />
         </ProfileHero>
       )}
       {/* 저장 완료 뒤에도 폼을 남겨 두어 "프로필 수정"에서 값이 유지된다 */}
       <div hidden={saved}>
         <PageContent className="md:flex md:gap-5">
-          <StepSidebar current={step} onSelect={goTo} />
+          <StepSidebar current={step} passed={passed} onSelect={jumpTo} />
           <form
             noValidate
             className="flex min-w-0 flex-1 flex-col gap-5 p-[18px] md:p-8"
@@ -184,19 +225,23 @@ function ProfileForm({
               else void submit(e);
             }}
           >
-            <AcademicStep current={step} />
-            <GradesStep
-              current={step}
-              onImported={() =>
-                setNotice({
-                  step: 1,
-                  text: '가져온 성적을 반영했습니다. 마지막 단계에서 "저장"을 눌러야 서버에 저장됩니다.',
-                })
-              }
-            />
-            <RegionStep current={step} />
-            <ReceiptsStep current={step} />
-            <IncomeStep current={step} />
+            {/* 저장 중에 고친 값은 서버에 가지 않으므로 입력을 막는다 */}
+            <div className="contents" inert={mutation.isPending}>
+              <AcademicStep current={step} />
+              <GradesStep
+                current={step}
+                onReviewing={onReviewing}
+                onImported={() =>
+                  setNotice({
+                    step: 1,
+                    text: '가져온 성적을 반영했습니다. 마지막 단계에서 "저장"을 눌러야 서버에 저장됩니다.',
+                  })
+                }
+              />
+              <RegionStep current={step} />
+              <ReceiptsStep current={step} />
+              <IncomeStep current={step} />
+            </div>
 
             {notice?.step === step && (
               <p
@@ -214,8 +259,9 @@ function ProfileForm({
               <button
                 type="button"
                 hidden={step === 0}
+                disabled={mutation.isPending}
                 className={subButtonClass}
-                onClick={() => goTo(step - 1)}
+                onClick={() => jumpTo(step - 1)}
               >
                 이전
               </button>
@@ -273,7 +319,8 @@ export function ProfilePage() {
   const [prefill] = useState(() => readPrefill(location.state));
   if (isNotVerifiedError(query.error))
     return <Navigate to="/verify-student" replace state={{ needed: true }} />;
-  if (query.isSuccess) {
+  // 다시 불러오기가 실패해도 입력하던 폼을 지우지 않는다 (프로필 없음은 null)
+  if (query.data !== undefined) {
     const base = toFormValues(query.data, clientOnly);
     return (
       <ProfileForm

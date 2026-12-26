@@ -154,6 +154,7 @@ export function SignupPage() {
             className={inputClass}
             aria-invalid={errors.password ? true : undefined}
             {...register('password', {
+              deps: ['confirm'],
               validate: (v, form) => {
                 if (v.length < MIN_PASSWORD_LENGTH)
                   return `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다.`;

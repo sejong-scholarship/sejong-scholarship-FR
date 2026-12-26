@@ -1,9 +1,14 @@
 import { STEPS } from './steps';
 
-type Props = { current: number; onSelect: (step: number) => void };
+type Props = {
+  current: number;
+  /** 단계별 검증 통과 여부 */
+  passed: boolean[];
+  onSelect: (step: number) => void;
+};
 
 /** 데스크톱: 본문 왼쪽의 세로 단계 표시 */
-export function StepSidebar({ current, onSelect }: Props) {
+export function StepSidebar({ current, passed, onSelect }: Props) {
   return (
     <nav
       aria-label="프로필 단계"
@@ -12,7 +17,7 @@ export function StepSidebar({ current, onSelect }: Props) {
       <ol className="flex flex-col gap-2">
         {STEPS.map(({ label }, i) => {
           const active = i === current;
-          const done = i < current;
+          const done = i < current && passed[i];
           return (
             <li key={label} className="relative">
               <button
@@ -54,7 +59,7 @@ export function StepSidebar({ current, onSelect }: Props) {
 }
 
 /** 모바일: 배너 안의 막대형 단계 표시 */
-export function StepBars({ current, onSelect }: Props) {
+export function StepBars({ current, passed, onSelect }: Props) {
   return (
     <nav aria-label="프로필 입력 단계" className="w-full md:hidden">
       <ol className="flex gap-1.5">
@@ -70,7 +75,7 @@ export function StepBars({ current, onSelect }: Props) {
               >
                 <span
                   aria-hidden="true"
-                  className={`h-1 w-full rounded-[2px] ${i <= current ? 'bg-white' : 'bg-[#c93a4e]'}`}
+                  className={`h-1 w-full rounded-[2px] ${active || (i < current && passed[i]) ? 'bg-white' : 'bg-[#c93a4e]'}`}
                 />
                 <span
                   className={active ? 'font-bold text-white' : 'text-hero-sub'}

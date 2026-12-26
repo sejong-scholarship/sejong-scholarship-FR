@@ -133,10 +133,13 @@ export function Layout() {
         <main className="w-full flex-1">
           <Outlet />
         </main>
-        <footer className="hidden bg-ink px-6 py-7 md:block">
+        {/* 모바일에서는 서버에 문제가 있을 때만 보인다 */}
+        <footer className="hidden bg-ink px-4 py-3 has-data-server-status:block md:block md:px-6 md:py-7">
           <div className="mx-auto flex max-w-[1040px] flex-col gap-1.5 text-[12px] text-footer-sub">
-            <p className="text-[14px] font-bold text-white">세종 장학 매칭</p>
-            <p>
+            <p className="hidden text-[14px] font-bold text-white md:block">
+              세종 장학 매칭
+            </p>
+            <p className="hidden md:block">
               판정은 참고용입니다. 최종 자격 여부는 담당 부서 또는 공고 원문에서
               확인하세요.
             </p>

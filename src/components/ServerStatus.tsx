@@ -7,7 +7,7 @@ export function ServerStatus() {
   if (isPending) return null;
   if (isError) {
     return (
-      <span>
+      <span data-server-status>
         서버에 연결할 수 없음{' '}
         <button
           type="button"
@@ -20,5 +20,9 @@ export function ServerStatus() {
     );
   }
   if (data.status === 'ok') return null;
-  return <span>서버 오류 (DB {data.db === 'up' ? '정상' : '연결 끊김'})</span>;
+  return (
+    <span data-server-status>
+      서버 오류 (DB {data.db === 'up' ? '정상' : '연결 끊김'})
+    </span>
+  );
 }

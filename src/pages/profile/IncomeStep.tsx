@@ -62,7 +62,7 @@ export function IncomeStep({ current }: { current: number }) {
         >
           <input
             id="median_income_pct"
-            inputMode="numeric"
+            inputMode="decimal"
             className={inputClass}
             {...invalidProps(
               'median_income_pct',

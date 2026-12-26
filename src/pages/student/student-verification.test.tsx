@@ -108,6 +108,9 @@ describe('재학생 인증 화면', () => {
     renderRoute('/verify-student');
     expect(await screen.findByText('재학생 인증 완료')).toBeInTheDocument();
     expect(
+      screen.getByText(`로그인한 계정: ${USER.email}`),
+    ).toBeInTheDocument();
+    expect(
       screen.getByText(/학교 메일 인증/, { selector: 'p' }),
     ).toBeInTheDocument();
     expect(

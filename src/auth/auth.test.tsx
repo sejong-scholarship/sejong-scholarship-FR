@@ -105,6 +105,12 @@ describe('가입', () => {
       '비밀번호가 서로 다릅니다.',
     );
     expect(requests.some((r) => r.path === '/auth/signup')).toBe(false);
+    // 위쪽 비밀번호를 고쳐 둘이 같아지면 오류도 사라진다
+    await user.clear(screen.getByLabelText('비밀번호'));
+    await user.type(screen.getByLabelText('비밀번호'), 'long-enough-px');
+    await waitFor(() =>
+      expect(screen.queryByText('비밀번호가 서로 다릅니다.')).toBeNull(),
+    );
   });
 
   it('BE가 메일 인증을 껐으면 가입 즉시 로그인되고 재학생 인증으로 간다', async () => {
