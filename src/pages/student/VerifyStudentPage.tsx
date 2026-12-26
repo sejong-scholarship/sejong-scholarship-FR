@@ -9,6 +9,7 @@ import {
   linkButtonClass,
   subButtonClass,
 } from '../../components/Field';
+import { AccountInfo } from '../../components/AccountInfo';
 import { PageContent, PageHero } from '../../components/Page';
 import checkIcon from '../../assets/icons/check-32-red.svg';
 import mailIcon from '../../assets/icons/mail-32-red.svg';
@@ -174,9 +175,7 @@ export function VerifyStudentPage() {
             공고 목록은 볼 수 있습니다.
           </p>
         )}
-        {user && (
-          <p className="text-[13px] text-muted">로그인한 계정: {user.email}</p>
-        )}
+        <AccountInfo />
       </PageContent>
     </>
   );

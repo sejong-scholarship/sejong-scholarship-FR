@@ -141,6 +141,11 @@ function send(
   });
 }
 
+/** 토큰 만료가 아니라 본문의 비밀번호가 틀린 401 (탈퇴). 다시 보내도 결과가 같다. */
+async function isWrongPassword(res: Response): Promise<boolean> {
+  return (await toApiError(res.clone())).code === 'INVALID_CREDENTIALS';
+}
+
 /**
  * 응답 본문을 읽지 않는 요청 (파일 다운로드용). 2xx가 아니면 ApiError를 던진다.
  * 401이면 refresh 한 번 뒤 다시 요청한다.
@@ -151,7 +156,7 @@ export async function apiRequestRaw(
   options: RequestOptions = {},
 ): Promise<Response> {
   let res = await send(method, path, options);
-  if (res.status === 401 && options.auth) {
+  if (res.status === 401 && options.auth && !(await isWrongPassword(res))) {
     const token = await refreshAccessToken();
     if (token) {
       res = await send(method, path, options);

@@ -7,6 +7,8 @@ export type AuthState = {
   user: Me | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** 탈퇴. 성공하면 로그인이 풀리기 직전에 onDone을 부른다. */
+  withdraw: (password: string, onDone: () => void) => Promise<void>;
   /** /me를 다시 읽어 재학생 인증 상태 등을 갱신한다 */
   refreshUser: () => Promise<void>;
 };
