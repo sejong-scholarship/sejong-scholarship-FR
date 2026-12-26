@@ -13,10 +13,18 @@ import {
   buttonClass,
   Field,
   inputClass,
+  linkButtonClass,
   subButtonClass,
 } from '../../components/Field';
+import mailIcon from '../../assets/icons/mail-32-red.svg';
+import {
+  AccountPage,
+  AccountPrompt,
+  NoticeIcon,
+  NoticePage,
+} from './AuthParts';
 
-type Values = { email: string; password: string };
+type Values = { email: string; password: string; confirm: string };
 
 const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
@@ -28,7 +36,9 @@ export function SignupPage() {
     handleSubmit,
     getValues,
     formState: { errors, isSubmitting },
-  } = useForm<Values>({ defaultValues: { email: '', password: '' } });
+  } = useForm<Values>({
+    defaultValues: { email: '', password: '', confirm: '' },
+  });
   const [error, setError] = useState<string>();
   const [sentTo, setSentTo] = useState<string>();
   const [resendNote, setResendNote] = useState<string>();
@@ -74,55 +84,54 @@ export function SignupPage() {
 
   if (sentTo) {
     return (
-      <section className="mx-auto max-w-md space-y-3">
-        <h1 className="text-xl font-bold">메일을 확인하세요</h1>
+      <NoticePage title="메일 인증">
+        <NoticeIcon src={mailIcon} />
         <p>
-          <strong>{sentTo}</strong>로 인증 메일을 보냈습니다. 메일의 링크를 열고
-          비밀번호를 한 번 더 입력하면 가입이 완료됩니다.
+          <strong className="font-num">{sentTo}</strong>로 인증 메일을
+          보냈습니다.
+          <br />
+          메일의 링크를 열고 비밀번호를 한 번 더 입력하면 인증이 끝납니다.
+          <br />
+          인증 후 로그인해 주세요.
         </p>
-        {import.meta.env.DEV && (
-          <p className="rounded bg-gray-100 p-2 text-sm text-gray-700">
-            개발 환경 안내: 로컬에서는 메일이 실제로 나가지 않고, BE 서버 로그에
-            인증 링크가 출력됩니다.
-          </p>
-        )}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => void onResend()}
-            className={subButtonClass}
-          >
-            인증 메일 다시 보내기
-          </button>
-          <Link to="/login" className="text-sm underline">
-            로그인으로 가기
-          </Link>
-        </div>
+        <Link to="/login" className={`${linkButtonClass} w-full`}>
+          로그인하러 가기
+        </Link>
+        <button
+          type="button"
+          onClick={() => void onResend()}
+          className={`${subButtonClass} w-full`}
+        >
+          인증 메일 다시 보내기
+        </button>
         {resendNote && (
-          <p role="status" className="text-sm text-gray-700">
+          <p role="status" className="text-[13px] text-muted">
             {resendNote}
           </p>
         )}
-      </section>
+      </NoticePage>
     );
   }
 
   return (
-    <section className="mx-auto max-w-sm">
-      <h1 className="mb-2 text-xl font-bold">회원가입</h1>
-      <p className="mb-4 text-sm text-gray-600">
-        평소 쓰는 메일로 가입할 수 있습니다. 인증 메일을 받으면 링크를 열고
-        비밀번호를 한 번 더 입력해 가입을 마치세요. 맞춤 판정은 로그인 후 재학생
-        인증을 마치면 쓸 수 있습니다.
-      </p>
-      <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-3">
+    <AccountPage title="회원가입">
+      <form
+        onSubmit={(e) => void onSubmit(e)}
+        noValidate
+        className="flex flex-col gap-5"
+      >
+        <p className="text-[13px] text-muted">
+          평소 쓰는 메일로 가입할 수 있습니다. 인증 메일을 받으면 링크를 열고
+          비밀번호를 한 번 더 입력해 가입을 마치세요. 맞춤 판정은 로그인 후
+          재학생 인증을 마치면 쓸 수 있습니다.
+        </p>
         <Field id="signup-email" label="이메일" error={errors.email?.message}>
           <input
             id="signup-email"
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
-            className={inputClass}
+            placeholder="name@example.com"
+            className={`${inputClass} font-num`}
             aria-invalid={errors.email ? true : undefined}
             {...register('email', {
               validate: (v) =>
@@ -141,9 +150,11 @@ export function SignupPage() {
             id="signup-password"
             type="password"
             autoComplete="new-password"
+            placeholder="비밀번호"
             className={inputClass}
             aria-invalid={errors.password ? true : undefined}
             {...register('password', {
+              deps: ['confirm'],
               validate: (v, form) => {
                 if (v.length < MIN_PASSWORD_LENGTH)
                   return `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다.`;
@@ -156,20 +167,41 @@ export function SignupPage() {
             })}
           />
         </Field>
+        <Field
+          id="signup-confirm"
+          label="비밀번호 확인"
+          error={errors.confirm?.message}
+        >
+          <input
+            id="signup-confirm"
+            type="password"
+            autoComplete="new-password"
+            placeholder="비밀번호 확인"
+            className={inputClass}
+            aria-invalid={errors.confirm ? true : undefined}
+            aria-describedby={
+              errors.confirm ? 'signup-confirm-error' : undefined
+            }
+            {...register('confirm', {
+              validate: (v, form) =>
+                v === form.password || '비밀번호가 서로 다릅니다.',
+            })}
+          />
+        </Field>
         {error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-[13px] text-brand">
             {error}
           </p>
         )}
-        <div className="flex items-center gap-3">
-          <button type="submit" disabled={isSubmitting} className={buttonClass}>
-            {isSubmitting ? '가입 중…' : '가입하기'}
-          </button>
-          <Link to="/login" className="text-sm underline">
-            이미 계정이 있어요
-          </Link>
-        </div>
+        <button type="submit" disabled={isSubmitting} className={buttonClass}>
+          {isSubmitting ? '가입 중…' : '가입하고 인증 메일 받기'}
+        </button>
+        <AccountPrompt
+          question="이미 계정이 있나요?"
+          to="/login"
+          label="로그인"
+        />
       </form>
-    </section>
+    </AccountPage>
   );
 }

@@ -73,6 +73,49 @@ describe('공고 목록', () => {
   });
 });
 
+describe('공고 목록 화면 구성', () => {
+  const api = () =>
+    mockApi({
+      ...refreshFail,
+      'GET /scholarships': () =>
+        json(200, { items: [item], total: 1, page: 1, limit: 20 }),
+    });
+
+  it('로그인 전에는 소개 배너에서 로그인으로 이끈다', async () => {
+    api();
+    renderRoute('/');
+    expect(
+      await screen.findByRole('link', { name: '내 조건으로 보기' }),
+    ).toHaveAttribute('href', '/login');
+    expect(
+      screen.getByRole('heading', { level: 2, name: '공고 목록' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: '판정 요약' })).toBeNull();
+  });
+
+  it('모바일 필터를 펼치고 적용하면 접히며, 필터는 한 벌만 있다', async () => {
+    api();
+    const user = userEvent.setup();
+    renderRoute('/');
+    const open = await screen.findByRole('button', { name: '필터' });
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+    await user.click(open);
+    expect(screen.getByRole('heading', { name: '공고 필터' })).toHaveFocus();
+    expect(screen.getAllByLabelText('정렬')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: '필터 적용' }));
+    expect(screen.queryByRole('heading', { name: '공고 필터' })).toBeNull();
+    expect(open).toHaveFocus();
+  });
+
+  it('주소에 담긴 필터를 다시 열어도 유지한다', async () => {
+    api();
+    renderRoute('/?category=internal&sort=recent&deadline=all');
+    expect(await screen.findByLabelText('구분')).toHaveValue('internal');
+    expect(screen.getByLabelText('정렬')).toHaveValue('recent');
+    expect(screen.getByLabelText('마감된 공고 포함')).toBeChecked();
+  });
+});
+
 describe('공고 상세', () => {
   it('기본 정보·본문·원문 링크를 보여준다', async () => {
     mockApi({
@@ -124,5 +167,16 @@ describe('공고 상세', () => {
     expect(
       await screen.findByText('공고를 찾을 수 없습니다'),
     ).toBeInTheDocument();
+  });
+
+  it('본문이 짧으면 펼치기 버튼이 없다', async () => {
+    mockApi({
+      ...refreshFail,
+      'GET /scholarships/:id': () =>
+        json(200, { ...item, bodyText: '짧은 본문', attachments: [] }),
+    });
+    renderRoute(`/scholarships/${item.id}`);
+    expect(await screen.findByText('짧은 본문')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /본문/ })).toBeNull();
   });
 });

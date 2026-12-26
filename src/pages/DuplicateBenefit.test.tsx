@@ -69,7 +69,7 @@ describe('상세 중복수혜 카드', () => {
     setup(judgment(dup()));
     renderRoute(`/scholarships/${ID}`);
     const c = await card();
-    expect(await c.findByText(/중복수혜 문제 없음/)).toBeInTheDocument();
+    expect(await c.findByText(/같이 받아도 됨/)).toBeInTheDocument();
     expect(c.queryByTestId('amount-compare')).toBeNull();
   });
 
@@ -86,7 +86,7 @@ describe('상세 중복수혜 카드', () => {
       'href',
       '/profile',
     );
-    expect(c.queryByText(/문제 없음/)).toBeNull();
+    expect(c.queryByText(/같이 받아도 됨/)).toBeNull();
   });
 
   it('reduced: 원래 금액 → 예상 금액, 규칙 근거는 본문 하이라이트와 연결', async () => {
@@ -110,7 +110,9 @@ describe('상세 중복수혜 카드', () => {
     const user = userEvent.setup();
     renderRoute(`/scholarships/${ID}`);
     const c = await card();
-    expect(await c.findByText('금액이 줄어들 수 있음')).toBeInTheDocument();
+    expect(
+      await c.findByText('받을 수 있지만 금액이 줄어듦'),
+    ).toBeInTheDocument();
     const amount = c.getByTestId('amount-compare');
     expect(amount).toHaveTextContent('1,000,000원');
     expect(amount).toHaveTextContent('400,000원');
@@ -167,7 +169,7 @@ describe('상세 중복수혜 카드', () => {
     );
     renderRoute(`/scholarships/${ID}`);
     const c = await card();
-    expect(await c.findByText('함께 받을 수 없음')).toBeInTheDocument();
+    expect(await c.findByText('같이 받을 수 없음')).toBeInTheDocument();
     expect(screen.getByText('종합 결과').parentElement).toHaveTextContent(
       '지원 불가',
     );
@@ -177,7 +179,7 @@ describe('상세 중복수혜 카드', () => {
     setup(judgment(dup({ result: 'unknown' })));
     renderRoute(`/scholarships/${ID}`);
     const c = await card();
-    expect(await c.findByText('중복수혜 확인 필요')).toBeInTheDocument();
+    expect(await c.findByText('확인 필요')).toBeInTheDocument();
     expect(screen.getByText('종합 결과').parentElement).toHaveTextContent(
       '확인 필요',
     );
@@ -252,9 +254,9 @@ describe('상세 중복수혜 카드', () => {
     renderRoute(`/scholarships/${ID}`);
     const c = await card();
     const t0 = await c.findByTestId('dup-track-0');
-    expect(t0).toHaveTextContent('등록금 지원: 함께 받을 수 없음');
+    expect(t0).toHaveTextContent('등록금 지원: 같이 받을 수 없음');
     const t1 = c.getByTestId('dup-track-1');
-    expect(t1).toHaveTextContent('학업장려금: 금액이 줄어들 수 있음');
+    expect(t1).toHaveTextContent('학업장려금: 받을 수 있지만 금액이 줄어듦');
     expect(t1).toHaveTextContent('300,000원');
   });
 });

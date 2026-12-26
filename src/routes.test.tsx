@@ -41,7 +41,7 @@ describe('라우팅', () => {
   });
 
   it.each([
-    ['/', '공고 목록'],
+    ['/', '내가 받을 수 있는 장학금을 근거와 함께 확인하세요'],
     ['/scholarships/42', '공고 상세'],
     ['/signup', '회원가입'],
     ['/verify-email', '메일 인증'],
@@ -78,8 +78,17 @@ describe('라우팅', () => {
     expect(nav).toBeInTheDocument();
   });
 
-  it('레이아웃 하단에 서버 상태를 보여준다', async () => {
+  it('메뉴에 관리자 화면을 드러내지 않는다', async () => {
     renderRoute('/');
-    expect(await screen.findByText('서버 정상')).toBeInTheDocument();
+    await screen.findByRole('navigation', { name: '주요 메뉴' });
+    expect(screen.queryByRole('link', { name: '관리자' })).toBeNull();
+  });
+
+  it('서버에 연결할 수 없을 때만 푸터에 알린다', async () => {
+    mockApi({ 'GET /health': () => apiError(500, 'INTERNAL', '오류') });
+    renderRoute('/');
+    expect(
+      await screen.findByRole('button', { name: '다시 확인' }),
+    ).toBeInTheDocument();
   });
 });

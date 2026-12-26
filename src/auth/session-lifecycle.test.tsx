@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import * as authApi from '../api/auth';
@@ -37,7 +37,9 @@ describe('로그인 흔적 플래그 (refresh 시도 조건)', () => {
   it('플래그가 있으면 refresh로 복원한다', async () => {
     const { requests } = mockApi(loggedInHandlers());
     renderRoute('/');
-    expect(await screen.findByText(USER.email)).toBeInTheDocument();
+    expect(
+      await screen.findByTitle(new RegExp(`^${USER.email}`)),
+    ).toBeInTheDocument();
     expect(requests.filter((r) => r.path === '/auth/refresh')).toHaveLength(1);
   });
 
@@ -53,7 +55,7 @@ describe('로그인 흔적 플래그 (refresh 시도 조건)', () => {
     await user.type(await screen.findByLabelText('이메일'), 'a@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'whatever-pw-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
-    await screen.findByText(USER.email);
+    await screen.findByTitle(new RegExp(`^${USER.email}`));
     expect(flag()).toBe('1');
     expect(JSON.stringify(Object.entries(window.localStorage))).not.toContain(
       'tok-secret',
@@ -127,8 +129,13 @@ describe('로그아웃·인증 상실 뒤 브라우저 전용 값', () => {
     await user.type(await screen.findByLabelText('이메일'), 'b@sju.ac.kr');
     await user.type(screen.getByLabelText('비밀번호'), 'whatever-pw-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
-    await screen.findByText(USER_B.email);
-    await user.click(screen.getByRole('link', { name: '프로필' }));
+    await screen.findByTitle(new RegExp(`^${USER_B.email}`));
+    await user.click(
+      within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole(
+        'link',
+        { name: '프로필' },
+      ),
+    );
     expect(await screen.findByLabelText(/소득분위/)).toHaveValue('');
   });
 
@@ -145,7 +152,7 @@ describe('로그아웃·인증 상실 뒤 브라우저 전용 값', () => {
     markSession();
     saveClientOnly(USER.id, { income_bracket: 4 });
     renderRoute('/');
-    await screen.findByText(USER.email);
+    await screen.findByTitle(new RegExp(`^${USER.email}`));
     broken = true;
     await expect(
       apiRequest('GET', '/me', { auth: true }),

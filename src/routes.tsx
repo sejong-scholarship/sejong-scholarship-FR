@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { RequireAuth } from './auth/RequireAuth';
 import { RequireVerified } from './auth/RequireVerified';
 import { Layout } from './components/Layout';
+import { PlainPage } from './components/PlainPage';
 import { RouteError } from './components/RouteError';
 import { AdminCollectionPage } from './pages/admin/AdminCollectionPage';
 import { AdminHomePage } from './pages/admin/AdminHomePage';
@@ -49,21 +50,29 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'calendar', element: <CalendarPage /> },
-      { path: 'admin/login', element: <AdminLoginPage /> },
       {
-        path: 'admin',
-        element: <AdminLayout />,
+        element: <PlainPage />,
         children: [
-          { index: true, element: <AdminHomePage /> },
-          { path: 'collection', element: <AdminCollectionPage /> },
-          { path: 'structuring', element: <AdminStructuringPage /> },
-          { path: 'scholarships/new', element: <AdminScholarshipNewPage /> },
-          { path: 'labeling', element: <AdminLabelingPage /> },
-          { path: 'review', element: <AdminReviewPage /> },
-          { path: 'review/:id', element: <AdminNoticeDetailPage /> },
+          { path: 'admin/login', element: <AdminLoginPage /> },
+          {
+            path: 'admin',
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <AdminHomePage /> },
+              { path: 'collection', element: <AdminCollectionPage /> },
+              { path: 'structuring', element: <AdminStructuringPage /> },
+              {
+                path: 'scholarships/new',
+                element: <AdminScholarshipNewPage />,
+              },
+              { path: 'labeling', element: <AdminLabelingPage /> },
+              { path: 'review', element: <AdminReviewPage /> },
+              { path: 'review/:id', element: <AdminNoticeDetailPage /> },
+            ],
+          },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ];

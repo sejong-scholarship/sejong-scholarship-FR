@@ -1,9 +1,17 @@
-import { useMemo, useState } from 'react';
+import {
+  useMemo,
+  useRef,
+  useEffect,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import {
   buttonClass,
+  Field,
   inputClass,
   subButtonClass,
 } from '../../components/Field';
+import { Select } from '../../components/Select';
 import {
   GRADE_METHOD,
   GRADE_OPTIONS,
@@ -25,11 +33,24 @@ import {
 import type { TermGrade } from '../../profile/types';
 
 type Props = {
+  /** 가져온 성적을 검토하는 동안 true */
+  onReviewing: (active: boolean) => void;
   onApply: (terms: TermGrade[], cumulativeGpa: number | undefined) => void;
 };
 
 const KIND_OPTIONS: TermKind[] = ['regular1', 'regular2', 'summer', 'winter'];
 const RETAKE_TERMS = KIND_OPTIONS.map((k) => KIND_NAMES[k]);
+
+const smallSelect =
+  'h-10 rounded border border-control bg-white px-2 text-[14px]';
+const radio = 'size-[18px] accent-brand';
+const radioLabel = 'inline-flex items-center gap-2';
+
+/** 여기 입력에서 Enter를 눌러도 프로필 폼이 넘어가거나 저장되지 않게 한다 */
+const holdEnter = (e: ReactKeyboardEvent) => {
+  if (e.key === 'Enter' && e.target instanceof HTMLInputElement)
+    e.preventDefault();
+};
 
 const emptyRetake = {
   year: '',
@@ -41,7 +62,7 @@ const emptyRetake = {
 };
 
 /** PRD-004 성적 엑셀 가져오기. 파일은 브라우저에서만 읽고 서버로 보내지 않는다. */
-export function GradeImport({ onApply }: Props) {
+export function GradeImport({ onApply, onReviewing }: Props) {
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [error, setError] = useState<string>();
   const [issues, setIssues] = useState<RowIssue[]>([]);
@@ -51,6 +72,9 @@ export function GradeImport({ onApply }: Props) {
   const [retakes, setRetakes] = useState<RetakeEntry[]>([]);
   const [draft, setDraft] = useState(emptyRetake);
   const [draftError, setDraftError] = useState<string>();
+  const reviewing = courses !== null;
+  useEffect(() => onReviewing(reviewing), [reviewing, onReviewing]);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const rows = useMemo(
     () => (courses ? computeTerms(courses, retakes, labelKinds) : []),
@@ -120,22 +144,32 @@ export function GradeImport({ onApply }: Props) {
 
   if (!courses) {
     return (
-      <div className="rounded border border-gray-300 p-3">
-        <label htmlFor="grade-file" className="block text-sm font-medium">
+      <div className="flex flex-col items-start gap-3 p-5">
+        <label htmlFor="grade-file" className="text-[15px] font-bold">
           기이수성적 엑셀 가져오기
         </label>
-        <p className="mb-2 text-xs text-gray-500">
-          학사정보포털에서 내려받은 기이수성적 엑셀(.xlsx)을 고르면 이 브라우저
-          안에서만 읽습니다. 파일 자체는 서버로 보내지 않습니다.
+        <p className="text-[13px] text-muted">
+          학사정보포털에서 내려받은 엑셀(.xlsx)은 이 브라우저 안에서만 읽습니다.
+          파일 자체는 서버로 보내지 않습니다.
         </p>
         <input
+          ref={fileRef}
           id="grade-file"
           type="file"
           accept=".xlsx"
+          tabIndex={-1}
+          className="sr-only"
           onChange={(e) => void onFile(e.target)}
         />
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => fileRef.current?.click()}
+        >
+          파일 선택
+        </button>
         {error && (
-          <p role="alert" className="mt-2 text-sm text-red-700">
+          <p role="alert" className="text-[13px] text-brand">
             {error}
           </p>
         )}
@@ -144,20 +178,23 @@ export function GradeImport({ onApply }: Props) {
   }
 
   return (
-    <div className="space-y-4 rounded border border-gray-300 p-3">
-      <h3 className="font-semibold">가져온 성적 검토</h3>
+    <div
+      className="flex flex-col gap-4 rounded border border-line p-4 md:p-5"
+      onKeyDown={holdEnter}
+    >
+      <h3 className="text-[15px] font-bold">가져온 성적 검토</h3>
 
       {unknownLabels.length > 0 && (
-        <div className="rounded bg-yellow-50 p-2 text-sm">
+        <div className="border-l-2 border-warn px-3.5 py-2">
           <p className="mb-1">
             처음 보는 학기 표기입니다. 어느 학기인지 골라 주세요.
           </p>
           {unknownLabels.map((label) => (
-            <label key={label} className="mr-4 inline-flex items-center gap-1">
+            <label key={label} className="mr-4 inline-flex items-center gap-2">
               {label}
               <select
                 aria-label={`${label} 학기 구분`}
-                className="rounded border border-gray-300 px-1"
+                className={smallSelect}
                 value={labelKinds[label] ?? ''}
                 onChange={(e) =>
                   setLabelKinds((k) => {
@@ -181,7 +218,7 @@ export function GradeImport({ onApply }: Props) {
       )}
 
       {issues.length > 0 && (
-        <div role="alert" className="rounded bg-red-50 p-2 text-sm">
+        <div role="alert" className="border-l-2 border-brand px-3.5 py-2">
           <p className="mb-1">
             읽지 못한 행이 있어 계산에서 제외했습니다. 필요하면 아래 재수강 과목
             추가로 보완하세요.
@@ -196,69 +233,80 @@ export function GradeImport({ onApply }: Props) {
         </div>
       )}
 
-      <table className="w-full text-sm">
-        <caption className="sr-only">학기별 계산 결과</caption>
-        <thead>
-          <tr className="border-b text-left">
-            <th className="py-1">학기</th>
-            <th>취득학점</th>
-            <th>P/NP 제외 취득학점</th>
-            <th>학기 평점</th>
-            <th>비고</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key} className="border-b">
-              <td className="py-1">
-                {r.year}년 {r.termLabel}
-              </td>
-              <td>{r.credits}</td>
-              <td>{r.gradedCredits}</td>
-              <td>{r.gpa === undefined ? '-' : r.gpa.toFixed(2)}</td>
-              <td className="text-xs text-gray-600">
-                {!r.regular && '계절학기 — 정규학기 계산 제외'}
-                {r.manual && ' 직접 수정'}
-              </td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px]">
+          <caption className="sr-only">학기별 계산 결과</caption>
+          <thead>
+            <tr className="border-b border-line text-left align-bottom text-[12px]">
+              <th className="py-2 pr-2">학기</th>
+              <th className="pr-2 pb-2">취득학점</th>
+              <th className="pr-2 pb-2">P/NP 제외 취득학점</th>
+              <th className="pr-2 pb-2">학기 평점</th>
+              <th className="pb-2">비고</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="text-xs text-gray-500">
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="border-b border-line align-top">
+                <td className="py-2 pr-2 font-bold">
+                  {r.year}년 {r.termLabel}
+                </td>
+                <td className="py-2 pr-2 font-num">{r.credits}</td>
+                <td className="py-2 pr-2 font-num">{r.gradedCredits}</td>
+                <td className="py-2 pr-2 font-num">
+                  {r.gpa === undefined ? '-' : r.gpa.toFixed(2)}
+                </td>
+                <td className="py-2 text-[12px] text-muted">
+                  {!r.regular && '계절학기 — 정규학기 계산 제외'}
+                  {r.manual && ' 직접 수정'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[12px] text-muted">
         학기 평점은 F를 포함해 계산한 값입니다. 학교 성적표와 다르면 아래 표에서
         고쳐 주세요.
       </p>
 
       {missing.length > 0 && (
-        <fieldset className="space-y-1">
-          <legend className="text-sm font-medium">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 font-bold">
             파일에 없는 정규학기가 있습니다
           </legend>
           {missing.map((m) => {
             const key = `${m.year}:${m.semester}`;
             return (
-              <div key={key} className="text-sm">
-                {m.year}년 {m.semester}학기는 휴학이었나요?{' '}
-                <label className="mr-2">
+              <div
+                key={key}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1"
+              >
+                <span>
+                  {m.year}년 {m.semester}학기는 휴학이었나요?
+                </span>
+                <label className={radioLabel}>
                   <input
                     type="radio"
+                    className={radio}
                     name={`leave-${key}`}
                     checked={leaves[key] === 'on_leave'}
                     onChange={() =>
                       setLeaves((l) => ({ ...l, [key]: 'on_leave' }))
                     }
-                  />{' '}
+                  />
                   휴학
                 </label>
-                <label>
+                <label className={radioLabel}>
                   <input
                     type="radio"
+                    className={radio}
                     name={`leave-${key}`}
                     checked={leaves[key] !== 'on_leave'}
                     onChange={() =>
                       setLeaves((l) => ({ ...l, [key]: 'blank' }))
                     }
-                  />{' '}
+                  />
                   미입력
                 </label>
               </div>
@@ -267,50 +315,63 @@ export function GradeImport({ onApply }: Props) {
         </fieldset>
       )}
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">재수강한 과목이 있나요?</legend>
-        <p className="text-xs text-gray-500">
+      <fieldset className="flex flex-col gap-2.5">
+        <legend className="mb-2 font-bold">재수강한 과목이 있나요?</legend>
+        <p className="text-[12px] text-muted">
           파일에는 재수강한 학기에만 최종 성적이 나오고, 원래 들은 학기에서는 그
           과목이 빠져 있습니다. 원성적 기준 심사를 위해 원래 학기에 과목을
           추가해 다시 계산합니다.
         </p>
-        <label className="mr-3">
-          <input
-            type="radio"
-            name="has-retake"
-            checked={hasRetake === 'yes'}
-            onChange={() => setHasRetake('yes')}
-          />{' '}
-          예
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="has-retake"
-            checked={hasRetake === 'no'}
-            onChange={() => {
-              setHasRetake('no');
-              setRetakes([]);
-            }}
-          />{' '}
-          아니요
-        </label>
+        <div className="flex gap-4">
+          <label className={radioLabel}>
+            <input
+              type="radio"
+              className={radio}
+              name="has-retake"
+              checked={hasRetake === 'yes'}
+              onChange={() => setHasRetake('yes')}
+            />
+            예
+          </label>
+          <label className={radioLabel}>
+            <input
+              type="radio"
+              className={radio}
+              name="has-retake"
+              checked={hasRetake === 'no'}
+              onChange={() => {
+                setHasRetake('no');
+                setRetakes([]);
+              }}
+            />
+            아니요
+          </label>
+        </div>
         {hasRetake === 'yes' && (
-          <div className="space-y-2 rounded bg-gray-50 p-2">
-            <div className="flex flex-wrap items-end gap-2 text-sm">
-              <label>
-                원래 들은 년도
+          <div
+            className="flex flex-col gap-3 rounded bg-surface p-3"
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement))
+                return;
+              // 한글 조합을 끝내는 Enter는 추가가 아니다
+              if (e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              addRetake();
+            }}
+          >
+            <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-3">
+              <Field id="retake-year" label="원래 들은 년도">
                 <input
-                  className={`${inputClass} w-24`}
+                  id="retake-year"
                   inputMode="numeric"
+                  className={inputClass}
                   value={draft.year}
                   onChange={(e) => setDraft({ ...draft, year: e.target.value })}
                 />
-              </label>
-              <label>
-                학기
-                <select
-                  className={`${inputClass} w-28`}
+              </Field>
+              <Field id="retake-term" label="학기">
+                <Select
+                  id="retake-term"
                   value={draft.termLabel}
                   onChange={(e) =>
                     setDraft({ ...draft, termLabel: e.target.value })
@@ -322,31 +383,30 @@ export function GradeImport({ onApply }: Props) {
                   {unknownLabels.map((l) => (
                     <option key={l}>{l}</option>
                   ))}
-                </select>
-              </label>
-              <label>
-                과목명
+                </Select>
+              </Field>
+              <Field id="retake-name" label="과목명">
                 <input
-                  className={`${inputClass} w-36`}
+                  id="retake-name"
+                  className={inputClass}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 />
-              </label>
-              <label>
-                학점
+              </Field>
+              <Field id="retake-credits" label="학점">
                 <input
-                  className={`${inputClass} w-16`}
+                  id="retake-credits"
                   inputMode="decimal"
+                  className={inputClass}
                   value={draft.credits}
                   onChange={(e) =>
                     setDraft({ ...draft, credits: e.target.value })
                   }
                 />
-              </label>
-              <label>
-                평가방식
-                <select
-                  className={`${inputClass} w-24`}
+              </Field>
+              <Field id="retake-method" label="평가방식">
+                <Select
+                  id="retake-method"
                   value={draft.method}
                   onChange={(e) =>
                     setDraft({
@@ -359,12 +419,11 @@ export function GradeImport({ onApply }: Props) {
                 >
                   <option value={GRADE_METHOD}>GRADE</option>
                   <option value={PASS_METHOD}>P/NP</option>
-                </select>
-              </label>
-              <label>
-                그때 받은 등급
-                <select
-                  className={`${inputClass} w-20`}
+                </Select>
+              </Field>
+              <Field id="retake-grade" label="그때 받은 등급">
+                <Select
+                  id="retake-grade"
                   value={draft.grade}
                   onChange={(e) =>
                     setDraft({ ...draft, grade: e.target.value })
@@ -376,22 +435,22 @@ export function GradeImport({ onApply }: Props) {
                   ).map((g) => (
                     <option key={g}>{g}</option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </Field>
               <button
                 type="button"
                 onClick={addRetake}
-                className={subButtonClass}
+                className={`${subButtonClass} h-12`}
               >
                 과목 추가
               </button>
             </div>
             {draftError && (
-              <p role="alert" className="text-sm text-red-700">
+              <p role="alert" className="text-[13px] text-brand">
                 {draftError}
               </p>
             )}
-            <ul className="text-sm">
+            <ul className="flex flex-col gap-2">
               {retakes.map((r, i) => (
                 <li key={`${r.year}-${r.name}-${i}`}>
                   {r.year}년 {r.termLabel} · {r.name} · {r.credits}학점 ·{' '}
@@ -413,11 +472,11 @@ export function GradeImport({ onApply }: Props) {
       </fieldset>
 
       {blocker && (
-        <p role="status" className="text-sm text-amber-800">
+        <p role="status" className="text-[13px] text-warn">
           {blocker}
         </p>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-3">
         <button
           type="button"
           className={buttonClass}

@@ -101,7 +101,7 @@ export function AdminScholarshipNewPage() {
           <textarea
             id="notice-body"
             rows={8}
-            className={inputClass}
+            className={`${inputClass} h-auto! py-3`}
             {...register('bodyText', {
               validate: (v) => v.trim() !== '' || '본문을 입력하세요.',
             })}
