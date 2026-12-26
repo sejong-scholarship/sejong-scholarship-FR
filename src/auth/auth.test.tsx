@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiRequest, REFRESH_RETRY_DELAY_MS } from '../api/client';
@@ -132,65 +132,165 @@ describe('가입', () => {
 });
 
 describe('메일 인증', () => {
-  it('토큰으로 인증하고 로그인으로 안내한다 (요청은 한 번)', async () => {
+  const sent = (requests: { path: string }[]) =>
+    requests.filter((r) => r.path === '/auth/verify-email');
+
+  async function submit(
+    user: ReturnType<typeof userEvent.setup>,
+    password: string,
+  ) {
+    const input = await screen.findByLabelText('비밀번호');
+    await user.clear(input);
+    await user.type(input, password);
+    await user.click(screen.getByRole('button', { name: '인증하기' }));
+  }
+
+  it('링크를 열기만 해서는 요청하지 않고 비밀번호 입력 폼을 보여준다', async () => {
     const { requests } = mockApi({
       ...noRefresh,
       'POST /auth/verify-email': () => json(204),
     });
-    renderRoute('/verify-email?token=abc-once');
-    expect(await screen.findByText(/인증이 완료/)).toBeInTheDocument();
-    expect(
-      requests.filter((r) => r.path === '/auth/verify-email'),
-    ).toHaveLength(1);
-    expect(requests.find((r) => r.path === '/auth/verify-email')?.body).toEqual(
-      { token: 'abc-once' },
-    );
+    renderRoute('/verify-email?token=abc');
+    const input = await screen.findByLabelText('비밀번호');
+    expect(input).toHaveAttribute('type', 'password');
+    expect(input).toHaveAttribute('autocomplete', 'current-password');
+    expect(screen.getByText(/아무것도 입력하지 마세요/)).toBeInTheDocument();
+    expect(sent(requests)).toHaveLength(0);
   });
 
-  it('만료된 토큰은 오류를 보여준다', async () => {
+  it('비밀번호를 비우면 요청하지 않고 오류를 입력과 연결한다', async () => {
+    const { requests } = mockApi(noRefresh);
+    const user = userEvent.setup();
+    renderRoute('/verify-email?token=abc');
+    await user.click(await screen.findByRole('button', { name: '인증하기' }));
+    expect(
+      await screen.findByText('비밀번호를 입력하세요.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('비밀번호')).toHaveAccessibleDescription(
+      '비밀번호를 입력하세요.',
+    );
+    expect(sent(requests)).toHaveLength(0);
+  });
+
+  it('토큰과 비밀번호를 보내고 로그인으로 안내한다', async () => {
+    const { requests } = mockApi({
+      ...noRefresh,
+      'POST /auth/verify-email': () => json(204),
+    });
+    const user = userEvent.setup();
+    const { router } = renderRoute('/verify-email?token=abc');
+    await submit(user, 'long-enough-pw');
+    expect(await screen.findByText(/인증이 완료/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: '로그인하기' }),
+    ).toBeInTheDocument();
+    expect(sent(requests)).toHaveLength(1);
+    expect(requests.find((r) => r.path === '/auth/verify-email')?.body).toEqual(
+      { token: 'abc', password: 'long-enough-pw' },
+    );
+    // 비밀번호는 주소와 저장소에 남기지 않는다
+    expect(router.state.location.search).toBe('?token=abc');
+    const stored = JSON.stringify([
+      Object.entries(window.localStorage),
+      Object.entries(window.sessionStorage),
+    ]);
+    expect(stored).not.toContain('long-enough-pw');
+  });
+
+  it('비밀번호가 다르면 폼을 유지하고 다시 입력해 인증할 수 있다', async () => {
+    let calls = 0;
+    const { requests } = mockApi({
+      ...noRefresh,
+      'POST /auth/verify-email': () => {
+        calls += 1;
+        return calls === 1
+          ? apiError(400, 'PASSWORD_MISMATCH', 'x')
+          : json(204);
+      },
+    });
+    const user = userEvent.setup();
+    renderRoute('/verify-email?token=abc');
+    await submit(user, 'wrong-password');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '가입할 때 정한 비밀번호와 다릅니다',
+    );
+    expect(screen.getByRole('link', { name: '다시 가입' })).toHaveAttribute(
+      'href',
+      '/signup',
+    );
+    const input = screen.getByLabelText('비밀번호');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(
+      '가입할 때 정한 비밀번호와 다릅니다',
+    );
+    await submit(user, 'right-password');
+    expect(await screen.findByText(/인증이 완료/)).toBeInTheDocument();
+    expect(sent(requests)).toHaveLength(2);
+  });
+
+  it('만료된 토큰은 만료 안내를 보여주고 폼을 없앤다', async () => {
     mockApi({
       ...noRefresh,
       'POST /auth/verify-email': () => apiError(400, 'TOKEN_INVALID', 'x'),
     });
+    const user = userEvent.setup();
     renderRoute('/verify-email?token=bad');
+    await submit(user, 'long-enough-pw');
     expect(await screen.findByRole('alert')).toHaveTextContent('만료');
+    expect(screen.queryByLabelText('비밀번호')).not.toBeInTheDocument();
   });
-});
 
-describe('메일 인증 결과 캐시', () => {
-  it('네트워크 실패는 캐시하지 않아 다시 열면 재시도한다', async () => {
+  it.each([
+    ['429', () => apiError(429, 'RATE_LIMITED', 'x'), '요청이 너무 많습니다'],
+    [
+      '네트워크 오류',
+      (): Response => {
+        throw new TypeError('network down');
+      },
+      '인증하지 못했습니다',
+    ],
+  ])('%s면 다시 시도할 수 있다', async (_name, fail, message) => {
     let calls = 0;
     mockApi({
       ...noRefresh,
       'POST /auth/verify-email': () => {
         calls += 1;
-        if (calls === 1) throw new TypeError('network down');
-        return json(204);
+        return calls === 1 ? fail() : json(204);
       },
     });
-    const first = renderRoute('/verify-email?token=net-fail');
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    first.unmount();
-    renderRoute('/verify-email?token=net-fail');
+    const user = userEvent.setup();
+    renderRoute('/verify-email?token=abc');
+    await submit(user, 'long-enough-pw');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    await user.click(screen.getByRole('button', { name: '인증하기' }));
     expect(await screen.findByText(/인증이 완료/)).toBeInTheDocument();
     expect(calls).toBe(2);
   });
 
-  it('확정 실패(400)는 캐시해 같은 토큰을 다시 보내지 않는다', async () => {
-    let calls = 0;
-    mockApi({
+  it('제출 중에는 다시 제출해도 요청은 하나만 보낸다', async () => {
+    let release: (res: Response) => void = () => {};
+    const { requests } = mockApi({
       ...noRefresh,
-      'POST /auth/verify-email': () => {
-        calls += 1;
-        return apiError(400, 'TOKEN_INVALID', 'x');
-      },
+      'POST /auth/verify-email': () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
     });
-    const first = renderRoute('/verify-email?token=bad-400');
-    expect(await screen.findByRole('alert')).toHaveTextContent('만료');
-    first.unmount();
-    renderRoute('/verify-email?token=bad-400');
-    expect(await screen.findByRole('alert')).toHaveTextContent('만료');
-    expect(calls).toBe(1);
+    const user = userEvent.setup();
+    renderRoute('/verify-email?token=abc');
+    const input = await screen.findByLabelText('비밀번호');
+    await user.type(input, 'long-enough-pw');
+    const form = input.closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(
+      await screen.findByRole('button', { name: '인증 중…' }),
+    ).toBeDisabled();
+    fireEvent.submit(form);
+    await waitFor(() => expect(sent(requests)).toHaveLength(1));
+    release(json(204));
+    expect(await screen.findByText(/인증이 완료/)).toBeInTheDocument();
+    expect(sent(requests)).toHaveLength(1);
   });
 });
 

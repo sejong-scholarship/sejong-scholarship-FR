@@ -631,6 +631,8 @@ export interface components {
         VerifyEmailDto: {
             /** @description 인증 링크의 token */
             token: string;
+            /** @description 가입할 때 정한 비밀번호 */
+            password: string;
         };
         ResendVerificationDto: {
             /** @example student@sju.ac.kr */

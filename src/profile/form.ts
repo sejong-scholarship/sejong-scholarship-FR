@@ -298,3 +298,21 @@ export function findDuplicateRegularTerm(
   }
   return undefined;
 }
+
+/** 저장 상한 (BE ME-3과 같은 값) */
+export const PROFILE_LIMITS = { departments: 5, terms: 30, receipts: 30 };
+
+/** 상한을 넘은 항목이 있으면 안내 문구를 돌려준다 (서버가 400으로 거절한다). */
+export function findLimitExceeded(v: ProfileFormValues): string | undefined {
+  // 고르지 않은 학과 행은 보내지 않으므로 세지 않는다
+  if (
+    v.departments.filter((d) => d.code !== '').length >
+    PROFILE_LIMITS.departments
+  )
+    return `학과는 최대 ${PROFILE_LIMITS.departments}개까지 저장할 수 있습니다.`;
+  if (v.terms.length > PROFILE_LIMITS.terms)
+    return `학기는 최대 ${PROFILE_LIMITS.terms}개까지 저장할 수 있습니다.`;
+  if (v.receipts.length > PROFILE_LIMITS.receipts)
+    return `수혜 이력은 최대 ${PROFILE_LIMITS.receipts}개까지 저장할 수 있습니다.`;
+  return undefined;
+}

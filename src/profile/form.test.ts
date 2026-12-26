@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { toFormValues, toProfilePayload } from './form';
+import {
+  emptyForm,
+  findLimitExceeded,
+  toFormValues,
+  toProfilePayload,
+} from './form';
 import type { Profile } from './types';
 
 const server: Profile = {
@@ -80,5 +85,18 @@ describe('저장 시 서버 값 보존', () => {
     const payload = toProfilePayload(values(), null);
     expect(payload.terms[0]?.percentile).toBeUndefined();
     expect(payload.cumulative).toEqual({ gpa: 3.6 });
+  });
+});
+
+describe('저장 상한', () => {
+  const departments = (n: number) =>
+    Array.from({ length: n }, () => ({ code: 'history' }));
+
+  it('상한까지는 통과하고, 고르지 않은 학과 행은 세지 않는다', () => {
+    const v = emptyForm();
+    v.departments = [...departments(5), { code: '' }];
+    expect(findLimitExceeded(v)).toBeUndefined();
+    v.departments = departments(6);
+    expect(findLimitExceeded(v)).toContain('학과는 최대 5개');
   });
 });

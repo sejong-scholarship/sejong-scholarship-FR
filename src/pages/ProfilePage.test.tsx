@@ -133,6 +133,57 @@ describe('프로필', () => {
     expect(requests.some((r) => r.method === 'PUT')).toBe(false);
   });
 
+  const receipt = (i: number) => ({
+    name: `가상장학 ${i}`,
+    term: { year: 2026, semester: 1 },
+    nature: 'unknown',
+  });
+  const term = (i: number) => ({
+    year: 2000 + Math.floor(i / 2),
+    semester: (i % 2) + 1,
+    status: 'enrolled',
+    regular: true,
+  });
+
+  it.each([
+    [
+      '수혜 이력',
+      { receipts: Array.from({ length: 31 }, (_, i) => receipt(i)) },
+      '수혜 이력은 최대 30개까지 저장할 수 있습니다.',
+    ],
+    [
+      '학과',
+      { departments: Array.from({ length: 6 }, () => 'history') },
+      '학과는 최대 5개까지 저장할 수 있습니다.',
+    ],
+    [
+      '학기',
+      { terms: Array.from({ length: 31 }, (_, i) => term(i)) },
+      '학기는 최대 30개까지 저장할 수 있습니다.',
+    ],
+  ])(
+    '%s 상한을 넘으면 저장 요청 전에 알려준다',
+    async (_name, over, message) => {
+      const { requests } = mockApi({
+        ...loggedInHandlers(),
+        'GET /me/profile': () =>
+          json(200, {
+            enrollment_status: 'enrolled',
+            grade_level: 3,
+            departments: ['history'],
+            terms: [],
+            receipts: [],
+            ...over,
+          }),
+      });
+      const user = userEvent.setup();
+      renderRoute('/profile');
+      await user.click(await screen.findByRole('button', { name: '저장' }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(requests.some((r) => r.method === 'PUT')).toBe(false);
+    },
+  );
+
   it('서버가 400으로 거절하면 메시지를 보여준다', async () => {
     mockApi({
       ...loggedInHandlers(),

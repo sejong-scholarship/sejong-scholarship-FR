@@ -77,8 +77,8 @@ export function SignupPage() {
       <section className="mx-auto max-w-md space-y-3">
         <h1 className="text-xl font-bold">메일을 확인하세요</h1>
         <p>
-          <strong>{sentTo}</strong>로 인증 메일을 보냈습니다. 메일의 링크를 열면
-          가입이 완료됩니다.
+          <strong>{sentTo}</strong>로 인증 메일을 보냈습니다. 메일의 링크를 열고
+          비밀번호를 한 번 더 입력하면 가입이 완료됩니다.
         </p>
         {import.meta.env.DEV && (
           <p className="rounded bg-gray-100 p-2 text-sm text-gray-700">
@@ -111,9 +111,9 @@ export function SignupPage() {
     <section className="mx-auto max-w-sm">
       <h1 className="mb-2 text-xl font-bold">회원가입</h1>
       <p className="mb-4 text-sm text-gray-600">
-        평소 쓰는 메일로 가입할 수 있습니다. 인증 메일을 받으면 링크를 열어
-        가입을 마치세요. 맞춤 판정은 로그인 후 재학생 인증을 마치면 쓸 수
-        있습니다.
+        평소 쓰는 메일로 가입할 수 있습니다. 인증 메일을 받으면 링크를 열고
+        비밀번호를 한 번 더 입력해 가입을 마치세요. 맞춤 판정은 로그인 후 재학생
+        인증을 마치면 쓸 수 있습니다.
       </p>
       <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-3">
         <Field id="signup-email" label="이메일" error={errors.email?.message}>
