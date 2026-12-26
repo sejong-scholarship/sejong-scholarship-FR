@@ -8,6 +8,8 @@ export type Me = components['schemas']['MeDto'];
 
 export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_BYTES = 72;
+/** 메일 인증(AUTH-2)에서 받는 비밀번호의 최대 길이 */
+export const MAX_VERIFY_PASSWORD_LENGTH = 200;
 
 export type Accepted = components['schemas']['AcceptedDto'];
 
@@ -28,8 +30,11 @@ export async function signup(
   );
 }
 
-export function verifyEmail(token: string): Promise<void> {
-  return apiRequest<void>('POST', '/auth/verify-email', { body: { token } });
+/** 메일 링크 인증. password는 가입할 때 정한 비밀번호. */
+export function verifyEmail(token: string, password: string): Promise<void> {
+  return apiRequest<void>('POST', '/auth/verify-email', {
+    body: { token, password },
+  });
 }
 
 export function resendVerification(email: string): Promise<void> {
@@ -83,6 +88,7 @@ export function authErrorMessage(err: unknown, fallback: string): string {
     return '이메일 또는 비밀번호가 맞지 않습니다.';
   if (code === 'TOKEN_INVALID')
     return '인증 링크가 만료되었거나 이미 사용되었습니다.';
+  if (code === 'PASSWORD_MISMATCH') return '가입할 때 정한 비밀번호와 다릅니다';
   if (
     code === 'VALIDATION_FAILED' &&
     typeof (err as Error).message === 'string'

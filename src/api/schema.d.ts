@@ -43,7 +43,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** AUTH-2 메일 인증 */
+        /** AUTH-2 메일 인증 (링크의 token + 가입 때 정한 비밀번호) */
         post: operations["AuthController_verifyEmail"];
         delete?: never;
         options?: never;
@@ -631,6 +631,8 @@ export interface components {
         VerifyEmailDto: {
             /** @description 인증 링크의 token */
             token: string;
+            /** @description 가입할 때 정한 비밀번호 */
+            password: string;
         };
         ResendVerificationDto: {
             /** @example student@sju.ac.kr */
@@ -1419,8 +1421,17 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description VALIDATION_FAILED · TOKEN_INVALID (없음·만료·사용됨 구분 안 함) */
+            /** @description VALIDATION_FAILED · TOKEN_INVALID (없음·만료·사용됨 구분 안 함) · PASSWORD_MISMATCH (토큰은 소모하지 않음) */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description RATE_LIMITED (토큰당 10분 10회, IP당 10분 50회) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2007,6 +2018,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description RATE_LIMITED (JDG-1·2 합산 사용자당 1분 60회) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     JudgmentsController_get: {
@@ -2049,6 +2069,15 @@ export interface operations {
             };
             /** @description PROFILE_NOT_FOUND · NOT_FOUND (게시되지 않았거나 없는 공고) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description RATE_LIMITED (JDG-1·2 합산 사용자당 1분 60회) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
