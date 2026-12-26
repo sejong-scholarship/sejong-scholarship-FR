@@ -10,6 +10,7 @@ import userActive from '../assets/icons/tab-user-active.svg';
 import userIcon from '../assets/icons/tab-user.svg';
 import { useAuth } from '../auth/AuthContext';
 import { AuthProvider } from '../auth/AuthProvider';
+import { ContactEmail } from '../pages/legal/LegalParts';
 import { ServerStatus } from './ServerStatus';
 
 // 관리자 화면은 메뉴에 넣지 않는다. 주소(/admin)로 들어간다.
@@ -142,6 +143,9 @@ export function Layout() {
             </p>
             <p>
               세종대학교 학생이 만든 과제이며 학교의 공식 서비스가 아닙니다.
+            </p>
+            <p>
+              문의: <ContactEmail />
             </p>
             <nav aria-label="약관" className="flex gap-4 text-white">
               <Link to="/terms" className="py-1.5 underline">
