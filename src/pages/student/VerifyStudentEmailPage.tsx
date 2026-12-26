@@ -9,6 +9,10 @@ import {
 } from '../../api/studentVerification';
 import { useAuth } from '../../auth/AuthContext';
 import { LoadingState } from '../../components/status';
+import { linkButtonClass } from '../../components/Field';
+import checkIcon from '../../assets/icons/check-32-red.svg';
+import mailIcon from '../../assets/icons/mail-32-red.svg';
+import { NoticeIcon, NoticePage } from '../auth/AuthParts';
 
 // 토큰은 한 번만 쓸 수 있어 StrictMode의 이중 실행에도 요청은 한 번만 보낸다 (VerifyEmailPage와 같은 방식).
 const attempts = new Map<string, Promise<void>>();
@@ -58,30 +62,36 @@ export function VerifyStudentEmailPage() {
   }, [token, refreshUser, queryClient]);
 
   return (
-    <section className="mx-auto max-w-md space-y-3">
-      <h1 className="text-xl font-bold">학교 메일 인증</h1>
-      {state.kind === 'loading' && <LoadingState label="인증 중…" />}
+    <NoticePage
+      title={state.kind === 'ok' ? '재학생 인증이 끝났어요' : '학교 메일 인증'}
+    >
+      {state.kind === 'loading' && (
+        <div className="w-full">
+          <LoadingState label="인증 중…" />
+        </div>
+      )}
       {state.kind === 'ok' && (
         <>
+          <NoticeIcon src={checkIcon} />
           <p role="status">
-            재학생 인증이 완료되었습니다. 프로필을 입력하면 맞춤 판정을 볼 수
-            있습니다.
+            이제 프로필을 입력하면 맞춤 판정을 볼 수 있습니다.
           </p>
-          <Link to="/profile" className="underline">
+          <Link to="/profile" className={`${linkButtonClass} w-full`}>
             프로필 입력하기
           </Link>
         </>
       )}
       {state.kind === 'error' && (
         <>
-          <p role="alert" className="text-red-700">
+          <NoticeIcon src={mailIcon} />
+          <p role="alert" className="text-brand">
             {state.message}
           </p>
-          <Link to="/verify-student" className="underline">
+          <Link to="/verify-student" className={`${linkButtonClass} w-full`}>
             재학생 인증 화면으로
           </Link>
         </>
       )}
-    </section>
+    </NoticePage>
   );
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 const WIDTHS = {
   wide: 'max-w-[1040px]',
   narrow: 'max-w-[860px]',
+  notice: 'max-w-[520px]',
 } as const;
 type Width = keyof typeof WIDTHS;
 

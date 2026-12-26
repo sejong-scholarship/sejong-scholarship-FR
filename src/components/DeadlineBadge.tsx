@@ -1,5 +1,6 @@
 import clockLarge from '../assets/icons/clock-18-red.svg';
 import clockSmall from '../assets/icons/clock-14-red.svg';
+import clockDark from '../assets/icons/clock-14-white.svg';
 import { deadlineInfo } from '../deadline/deadline';
 import { useNow } from '../time/useNow';
 
@@ -8,15 +9,19 @@ export function DeadlineBadge({
   deadline,
   now,
   large = false,
+  onDark = false,
 }: {
   deadline: string | null | undefined;
   now?: Date;
   /** 데스크톱 공고 목록의 큰 표시 (18px) */
   large?: boolean;
+  /** 빨간 배너 위에 놓을 때 */
+  onDark?: boolean;
 }) {
   const current = useNow();
   const info = deadlineInfo(deadline, now ?? current);
   const open = info.kind === 'dday';
+  const tone = open || info.urgent ? 'text-brand' : 'text-off';
   return (
     <span
       data-testid="deadline-badge"
@@ -25,12 +30,15 @@ export function DeadlineBadge({
         large
           ? 'gap-1.5 text-[18px] font-bold'
           : 'gap-[5px] text-[12px] font-semibold'
-      } ${open || info.urgent ? 'text-brand' : 'text-off'} ${
+      } ${onDark ? 'text-white' : tone} ${
         info.urgent ? 'underline decoration-2 underline-offset-4' : ''
       }`}
     >
       {(open || info.urgent) && (
-        <img src={large ? clockLarge : clockSmall} alt="" />
+        <img
+          src={onDark ? clockDark : large ? clockLarge : clockSmall}
+          alt=""
+        />
       )}
       {info.label}
     </span>

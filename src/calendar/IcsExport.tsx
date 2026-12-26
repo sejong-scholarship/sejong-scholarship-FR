@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
   ICS_FILENAME,
@@ -10,8 +10,10 @@ import {
 import { ApiError } from '../api/client';
 import { formatDate } from '../api/scholarships';
 import { isNotVerifiedError } from '../api/studentVerification';
+import calendarWhiteIcon from '../assets/icons/calendar-16-white.svg';
+import calendarIcon from '../assets/icons/calendar-16.svg';
 import { useAuth } from '../auth/AuthContext';
-import { subButtonClass } from '../components/Field';
+import { buttonClass, subButtonClass } from '../components/Field';
 import { RESULT_LABELS } from '../matching/compose';
 import { isDefaultExport, type CalendarEntry } from './model';
 
@@ -20,23 +22,55 @@ type Props = {
   entries: readonly CalendarEntry[];
 };
 
+type ButtonProps = {
+  label?: string;
+  /** 빨간 주 버튼 (캘린더 화면) */
+  primary?: boolean;
+};
+
+// 왼쪽이 화면 밖으로 나가면 버튼의 왼쪽에 맞춰 편다.
+function keepOnScreen(el: HTMLDivElement | null) {
+  if (el && el.getBoundingClientRect().left < 0) {
+    el.style.left = '0';
+    el.style.right = 'auto';
+  }
+}
+
 /** PRD-007 .ics 내보내기: 대상 선택 → CAL-1 → 파일 저장 */
-export function IcsExport({ entries }: Props) {
+export function IcsExport({
+  entries,
+  label = '내 캘린더에 추가',
+  primary = false,
+}: Props & ButtonProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className="mb-4">
+    <div
+      className="relative w-full md:w-auto"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !open) return;
+        setOpen(false);
+        buttonRef.current?.focus();
+      }}
+    >
       <button
+        ref={buttonRef}
         type="button"
-        className={subButtonClass}
+        className={`${primary ? buttonClass : subButtonClass} w-full md:w-auto`}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
       >
-        내 캘린더에 추가
+        <img src={primary ? calendarWhiteIcon : calendarIcon} alt="" />
+        {label}
       </button>
       {open && (
-        <div id={panelId}>
+        <div
+          id={panelId}
+          ref={keepOnScreen}
+          className="mt-2 text-left md:absolute md:top-full md:right-0 md:z-20 md:w-[400px] md:shadow-lg"
+        >
           <ExportPanel entries={entries} />
         </div>
       )}
@@ -69,7 +103,8 @@ function ExportPanel({ entries }: Props) {
   const setAll = (value: boolean) =>
     setOverrides(new Map(entries.map((e) => [e.id, value])));
 
-  const box = 'mt-2 rounded border border-gray-200 p-3 text-sm';
+  const box =
+    'rounded border border-line bg-white p-4 text-[13px] font-normal text-ink';
   if (status === 'loading') return null;
   if (status === 'anonymous')
     return (
@@ -98,11 +133,11 @@ function ExportPanel({ entries }: Props) {
         <p>내보낼 마감 일정이 없습니다.</p>
       ) : (
         <>
-          <p className="mb-2 text-gray-600">
+          <p className="mb-3 text-muted">
             기본으로 마감이 안 지난 지원 가능 · 확인 필요 공고가 선택되어
             있습니다. 체크로 바꿀 수 있습니다.
           </p>
-          <div className="mb-2 flex flex-wrap gap-2">
+          <div className="mb-3 flex flex-wrap gap-2">
             <button
               type="button"
               className={subButtonClass}
@@ -127,14 +162,14 @@ function ExportPanel({ entries }: Props) {
           </div>
           <ul
             aria-label="내보낼 공고"
-            className="max-h-64 space-y-1 overflow-y-auto"
+            className="max-h-64 space-y-2 overflow-y-auto border-y border-line py-3"
           >
             {entries.map((e) => (
               <li key={e.id}>
                 <label className="flex items-start gap-2">
                   <input
                     type="checkbox"
-                    className="mt-1"
+                    className="mt-0.5 size-4 shrink-0 accent-brand"
                     checked={isChecked(e)}
                     onChange={(ev) =>
                       setOverrides(
@@ -144,7 +179,7 @@ function ExportPanel({ entries }: Props) {
                   />
                   <span>
                     {e.name}{' '}
-                    <span className="text-gray-500">
+                    <span className="text-muted">
                       · 마감 {formatDate(e.deadline)}
                       {e.result && ` · ${RESULT_LABELS[e.result]}`}
                       {e.closed && ' · 마감됨'}
@@ -157,7 +192,7 @@ function ExportPanel({ entries }: Props) {
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
+              className={`${buttonClass} w-full`}
               disabled={
                 selectedIds.length === 0 || tooMany || exportMutation.isPending
               }
@@ -168,7 +203,7 @@ function ExportPanel({ entries }: Props) {
                 : `.ics 파일 받기 (${selectedIds.length}건)`}
             </button>
             {tooMany && (
-              <span role="alert" className="text-red-700">
+              <span role="alert" className="text-brand">
                 한 번에 {ICS_MAX_IDS}건까지 내보낼 수 있습니다.
               </span>
             )}
@@ -176,22 +211,22 @@ function ExportPanel({ entries }: Props) {
         </>
       )}
       {exportMutation.isSuccess && (
-        <div role="status" className="mt-3 text-green-800">
+        <div role="status" className="mt-3 text-ok">
           <p>{ICS_FILENAME} 파일을 저장했습니다.</p>
           {exportMutation.data.skipped > 0 && (
-            <p className="text-gray-700">
+            <p className="text-muted">
               {exportMutation.data.skipped}건은 게시되지 않은 공고라
               제외되었습니다.
             </p>
           )}
-          <p className="text-gray-700">
+          <p className="text-muted">
             신청 기간이 바뀌면 파일을 다시 내보내 캘린더에 다시 가져오세요 (같은
             일정은 갱신됩니다).
           </p>
         </div>
       )}
       {err && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="mt-3 text-brand">
           {isNotVerifiedError(err) ? (
             <>
               재학생 인증이 필요합니다.{' '}
@@ -214,10 +249,10 @@ function ExportPanel({ entries }: Props) {
 function ImportGuide() {
   return (
     <details className="mt-3">
-      <summary className="cursor-pointer text-gray-700">
+      <summary className="cursor-pointer text-muted">
         캘린더에 가져오는 방법
       </summary>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-700">
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
         <li>
           Google 캘린더: 설정 → 가져오기 및 내보내기 → 가져오기에서 .ics 파일을
           선택

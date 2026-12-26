@@ -5,7 +5,8 @@ import {
   useScholarship,
   type ScholarshipSummary,
 } from '../../api/scholarships';
-import { inputClass, subButtonClass } from '../../components/Field';
+import { buttonClass, Field, inputClass } from '../../components/Field';
+import { Select } from '../../components/Select';
 import { ErrorState, LoadingState } from '../../components/status';
 import { NATURE_LABELS } from '../../profile/nature';
 import type { ReceiptFormRow } from '../../profile/form';
@@ -21,6 +22,7 @@ const ALL = {
   sort: 'recent',
 } as const;
 const MAX_SHOWN = 20;
+const fieldLabel = 'flex min-w-0 flex-col gap-2 text-[13px] font-bold';
 
 /** 선택한 공고의 성격·금액·학기를 확인하고 수혜 이력 행으로 만든다 */
 function SelectedForm({
@@ -73,15 +75,14 @@ function SelectedForm({
   };
 
   return (
-    <div className="space-y-2 rounded border border-gray-200 p-2 text-sm">
+    <div className="flex flex-col gap-3.5">
       <p>
         선택한 공고: <strong>{summary.name}</strong>
       </p>
       {options.tracks.length > 1 && (
-        <label className="block">
-          받은 유형
-          <select
-            className={inputClass}
+        <Field id="picked-track" label="받은 유형">
+          <Select
+            id="picked-track"
             value={trackIdx}
             onChange={(e) => pickTrack(Number(e.target.value))}
           >
@@ -90,33 +91,32 @@ function SelectedForm({
                 {t.name ?? `유형 ${i + 1}`}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
-      <div className="flex flex-wrap items-end gap-2">
-        <label>
-          수혜 년도
+      <div className="grid grid-cols-2 items-end gap-3">
+        <Field id="picked-year" label="수혜 년도">
           <input
-            className={`${inputClass} w-20`}
+            id="picked-year"
+            inputMode="numeric"
+            className={inputClass}
             value={year}
             onChange={(e) => setYear(e.target.value)}
           />
-        </label>
-        <label>
-          수혜 학기
-          <select
-            className={inputClass}
+        </Field>
+        <Field id="picked-semester" label="수혜 학기">
+          <Select
+            id="picked-semester"
             value={semester}
             onChange={(e) => setSemester(e.target.value as '1' | '2')}
           >
             <option value="1">1</option>
             <option value="2">2</option>
-          </select>
-        </label>
-        <label>
-          수혜 성격
-          <select
-            className={inputClass}
+          </Select>
+        </Field>
+        <Field id="picked-nature" label="수혜 성격">
+          <Select
+            id="picked-nature"
             value={nature}
             onChange={(e) => setNature(e.target.value as typeof nature)}
           >
@@ -125,24 +125,29 @@ function SelectedForm({
                 {v}
               </option>
             ))}
-          </select>
-        </label>
-        <label>
-          수혜 금액(원)
+          </Select>
+        </Field>
+        <Field id="picked-amount" label="수혜 금액(원)">
           <input
-            className={`${inputClass} w-28`}
+            id="picked-amount"
+            inputMode="numeric"
+            className={inputClass}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
-        </label>
+        </Field>
       </div>
-      <p className="text-xs text-gray-500">
+      <p className="text-[12px] text-muted">
         성격과 금액은 공고에서 미리 채웠습니다. 실제로 받은 내용과 다르면 고쳐
         주세요.
       </p>
-      {error && <p className="text-red-700">{error}</p>}
-      <div className="flex gap-2">
-        <button type="button" className={subButtonClass} onClick={add}>
+      {error && (
+        <p role="alert" className="text-[13px] text-brand">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={buttonClass} onClick={add}>
           수혜 이력에 추가
         </button>
         <button type="button" className="underline" onClick={onCancel}>
@@ -206,7 +211,7 @@ export function ReceiptPicker({
     return (
       <button
         type="button"
-        className={subButtonClass}
+        className={buttonClass}
         onClick={() => setOpen(true)}
       >
         서비스 공고에서 선택
@@ -214,12 +219,19 @@ export function ReceiptPicker({
     );
 
   return (
-    <div className="space-y-2 rounded border border-blue-200 p-2">
+    <div
+      className="flex w-full flex-col gap-3.5 rounded border border-line p-4"
+      onKeyDown={(e) => {
+        // 검색창의 Enter가 프로필 폼을 넘기지 않게 한다
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement)
+          e.preventDefault();
+      }}
+    >
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">서비스 공고에서 선택</h3>
+        <h3 className="text-[15px] font-bold">서비스 공고에서 선택</h3>
         <button
           type="button"
-          className="text-sm underline"
+          className="text-[13px] underline"
           onClick={() => {
             setOpen(false);
             setChosen(null);
@@ -241,7 +253,7 @@ export function ReceiptPicker({
         />
       ) : (
         <>
-          <label className="block text-sm">
+          <label className={fieldLabel}>
             공고 제목 검색
             <input
               className={inputClass}
@@ -258,23 +270,26 @@ export function ReceiptPicker({
             />
           )}
           {all.data && matches.length === 0 && (
-            <p className="text-sm text-gray-600">
-              일치하는 공고가 없습니다. 서비스에 없는 장학금은 "수혜 이력
-              추가"로 직접 입력하세요.
+            <p className="text-muted">
+              일치하는 공고가 없습니다. 서비스에 없는 장학금은 "수혜 이력 직접
+              추가"로 입력하세요.
             </p>
           )}
-          <ul className="space-y-1 text-sm">
+          <ul>
             {matches.map((s) => (
-              <li key={s.id} className="flex items-center gap-2">
+              <li
+                key={s.id}
+                className="flex flex-col items-start gap-1 border-b border-line py-2.5"
+              >
                 <button
                   type="button"
-                  className="text-left underline"
+                  className="text-left font-bold underline"
                   aria-label={`${s.name} 선택`}
                   onClick={() => setChosen(s)}
                 >
                   {s.name}
                 </button>
-                <span className="text-xs text-gray-500">
+                <span className="text-[12px] text-muted">
                   {s.organization ?? ''} · 마감 {formatDate(s.deadline)}
                 </span>
               </li>

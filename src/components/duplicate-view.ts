@@ -6,10 +6,10 @@ export type AffectsExisting = components['schemas']['AffectsExistingDto'];
 
 /** 중복수혜 결과 문구 (이 공고 쪽) */
 export const DUPLICATE_LABELS: Record<DuplicateEffect, string> = {
-  ok: '중복수혜 문제 없음',
-  reduced: '금액이 줄어들 수 있음',
-  conflict: '함께 받을 수 없음',
-  unknown: '중복수혜 확인 필요',
+  ok: '같이 받아도 됨',
+  reduced: '받을 수 있지만 금액이 줄어듦',
+  conflict: '같이 받을 수 없음',
+  unknown: '확인 필요',
 };
 
 /** 목록 배지용 짧은 문구. ok는 표시하지 않는다. */

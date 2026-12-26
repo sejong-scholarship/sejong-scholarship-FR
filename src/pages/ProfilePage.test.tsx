@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { USER } from '../test/auth-fixtures';
 import { loggedInHandlers } from '../test/auth-fixtures';
 import { apiError, json, mockApi } from '../test/mock-api';
@@ -41,6 +41,22 @@ async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(screen.getByLabelText('주전공'), 'history');
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+/** 단계 표시줄로 이동 (jsdom은 CSS가 없어 데스크톱·모바일 표시줄이 함께 있다) */
+async function goTo(user: User, step: string) {
+  const nav = await screen.findByRole('navigation', { name: '프로필 단계' });
+  await user.click(within(nav).getByRole('button', { name: step }));
+}
+
+async function save(user: User) {
+  await goTo(user, '소득');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+}
+
+const savedTitle = () =>
+  screen.findByRole('heading', { level: 1, name: '프로필을 저장했어요' });
+
 // 프로필 화면은 지연 로드(xlsx 포함)라 첫 테스트가 모듈 로딩 시간을 떠안아 느린 환경에서 간헐 실패했다.
 beforeAll(async () => {
   await import('./ProfilePage');
@@ -52,7 +68,7 @@ describe('프로필', () => {
     const { requests } = setup();
     const user = userEvent.setup();
     renderRoute('/profile');
-    await user.click(await screen.findByRole('button', { name: '저장' }));
+    await save(user);
     expect(
       await screen.findByText('재학 상태를 고르세요.'),
     ).toBeInTheDocument();
@@ -65,9 +81,10 @@ describe('프로필', () => {
     const user = userEvent.setup();
     renderRoute('/profile');
     await fillBasics(user);
+    await goTo(user, '성적');
     await user.click(screen.getByRole('button', { name: '학기 직접 추가' }));
     await user.type(screen.getByLabelText('1번째 학기 평점'), '5');
-    await user.click(screen.getByRole('button', { name: '저장' }));
+    await save(user);
     expect(
       await screen.findByText('평점은(는) 0~4.5 사이여야 합니다.'),
     ).toBeInTheDocument();
@@ -84,13 +101,12 @@ describe('프로필', () => {
         { exact: false },
       ),
     ).toBeInTheDocument();
+    await goTo(user, '소득');
     await user.type(screen.getByLabelText(/소득분위/), '4');
     await user.type(screen.getByLabelText(/중위소득/), '120');
     await user.click(screen.getByLabelText('기초생활수급자'));
-    await user.click(screen.getByRole('button', { name: '저장' }));
-    expect(
-      await screen.findByText('프로필을 저장했습니다.'),
-    ).toBeInTheDocument();
+    await save(user);
+    expect(await savedTitle()).toBeInTheDocument();
 
     const put = requests.find(
       (r) => r.method === 'PUT' && r.path === '/me/profile',
@@ -122,11 +138,12 @@ describe('프로필', () => {
     const user = userEvent.setup();
     renderRoute('/profile');
     await fillBasics(user);
+    await goTo(user, '성적');
     for (const n of [1, 2]) {
       await user.click(screen.getByRole('button', { name: '학기 직접 추가' }));
       await user.type(screen.getByLabelText(`${n}번째 학기 년도`), '2026');
     }
-    await user.click(screen.getByRole('button', { name: '저장' }));
+    await save(user);
     expect(
       await screen.findByText(/2026학년도 1학기 정규학기가 중복/),
     ).toBeInTheDocument();
@@ -178,7 +195,7 @@ describe('프로필', () => {
       });
       const user = userEvent.setup();
       renderRoute('/profile');
-      await user.click(await screen.findByRole('button', { name: '저장' }));
+      await save(user);
       expect(await screen.findByText(message)).toBeInTheDocument();
       expect(requests.some((r) => r.method === 'PUT')).toBe(false);
     },
@@ -194,7 +211,7 @@ describe('프로필', () => {
     const user = userEvent.setup();
     renderRoute('/profile');
     await fillBasics(user);
-    await user.click(screen.getByRole('button', { name: '저장' }));
+    await save(user);
     expect(
       await screen.findByText(/등록되지 않은 학과 코드입니다/),
     ).toBeInTheDocument();
@@ -205,6 +222,7 @@ describe('프로필', () => {
     const user = userEvent.setup();
     renderRoute('/profile');
     await fillBasics(user);
+    await goTo(user, '소득');
     const none = screen.getByLabelText('해당 없음');
     await user.click(screen.getByLabelText('장애인'));
     await user.click(none);
@@ -212,10 +230,8 @@ describe('프로필', () => {
     await user.click(screen.getByLabelText('다문화가정'));
     expect(none).not.toBeChecked();
     await user.click(none);
-    await user.click(screen.getByRole('button', { name: '저장' }));
-    expect(
-      await screen.findByText('프로필을 저장했습니다.'),
-    ).toBeInTheDocument();
+    await save(user);
+    expect(await savedTitle()).toBeInTheDocument();
     expect(loadClientOnly(USER.id)).toMatchObject({
       special_status_none: true,
     });
@@ -229,6 +245,7 @@ describe('프로필', () => {
     const user = userEvent.setup();
     renderRoute('/profile');
     await fillBasics(user);
+    await goTo(user, '성적');
     const bytes = makeFakeTranscriptXlsx(SAMPLE_ROWS);
     const file = new File([bytes as BlobPart], '기이수성적조회_20261217.xlsx');
     await user.upload(
@@ -260,7 +277,7 @@ describe('프로필', () => {
       screen.getByRole('button', { name: '확인하고 프로필에 반영' }),
     );
     expect(screen.getByLabelText('1번째 학기 평점')).toHaveValue('2.5');
-    await user.click(screen.getByRole('button', { name: '저장' }));
+    await save(user);
     await waitFor(() =>
       expect(requests.some((r) => r.method === 'PUT')).toBe(true),
     );
@@ -306,6 +323,7 @@ describe('프로필', () => {
     setup();
     const user = userEvent.setup();
     renderRoute('/profile');
+    await goTo(user, '성적');
     const bytes = makeFakeTranscriptXlsx(SAMPLE_ROWS, ['가', '나']);
     await user.upload(
       await screen.findByLabelText('기이수성적 엑셀 가져오기'),
@@ -320,6 +338,7 @@ describe('프로필', () => {
     user: ReturnType<typeof userEvent.setup>,
     rows: FakeRow[],
   ) {
+    await goTo(user, '성적');
     const bytes = makeFakeTranscriptXlsx(rows);
     await user.upload(
       await screen.findByLabelText('기이수성적 엑셀 가져오기'),
@@ -443,6 +462,7 @@ describe('프로필', () => {
     setup();
     const user = userEvent.setup();
     renderRoute('/profile');
+    await goTo(user, '성적');
     const bytes = makeFakeTranscriptXlsx(SAMPLE_ROWS, ['가', '나']);
     const input = await screen.findByLabelText('기이수성적 엑셀 가져오기');
     await user.upload(input, new File([bytes as BlobPart], 'x.xlsx'));
@@ -526,6 +546,7 @@ describe('수혜 이력: 서비스 공고에서 선택', () => {
     const user = userEvent.setup();
     renderRoute('/profile');
     await fillBasics(user);
+    await goTo(user, '수혜');
     await user.click(
       screen.getByRole('button', { name: '서비스 공고에서 선택' }),
     );
@@ -550,8 +571,8 @@ describe('수혜 이력: 서비스 공고에서 선택', () => {
     expect(screen.getByLabelText('수혜 금액(원)')).toHaveValue('1000000');
     await user.click(screen.getByRole('button', { name: '수혜 이력에 추가' }));
     expect(screen.getByText('서비스 공고와 연결됨')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '저장' }));
-    await screen.findByText('프로필을 저장했습니다.');
+    await save(user);
+    await savedTitle();
     expect(saved()?.receipts).toEqual([
       {
         name: '2026-2 성적향상장학금',
@@ -568,8 +589,122 @@ describe('수혜 이력: 서비스 공고에서 선택', () => {
     const user = userEvent.setup();
     renderRoute('/profile');
     await fillBasics(user);
-    await user.click(screen.getByRole('button', { name: '수혜 이력 추가' }));
+    await goTo(user, '수혜');
+    await user.click(
+      screen.getByRole('button', { name: '수혜 이력 직접 추가' }),
+    );
     expect(screen.getByLabelText('장학금 이름')).toBeInTheDocument();
     expect(screen.queryByText('서비스 공고와 연결됨')).toBeNull();
+  });
+});
+
+describe('프로필 단계', () => {
+  const current = () =>
+    within(screen.getByRole('navigation', { name: '프로필 단계' })).getByRole(
+      'button',
+      { current: 'step' },
+    );
+  const heading = (name: string) =>
+    screen.getByRole('heading', { level: 2, name });
+  const next = (user: User) =>
+    user.click(screen.getByRole('button', { name: '다음' }));
+
+  it('"다음"은 지금 단계만 검증하고, 넘어가면 단계 제목에 포커스를 옮긴다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await screen.findByLabelText('재학 상태');
+    expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
+    await next(user);
+    expect(screen.getByText('재학 상태를 고르세요.')).toBeInTheDocument();
+    expect(current()).toHaveAccessibleName('학적');
+
+    await fillBasics(user);
+    await next(user);
+    expect(current()).toHaveAccessibleName('성적');
+    expect(heading('학기별 성적')).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: '이전' }));
+    expect(screen.getByLabelText('학년')).toHaveValue('3');
+  });
+
+  it('앞 단계의 Enter는 저장하지 않고 다음 단계로 간다', async () => {
+    const { requests } = setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await user.type(screen.getByLabelText('학년'), '{Enter}');
+    await waitFor(() => expect(current()).toHaveAccessibleName('성적'));
+    expect(requests.some((r) => r.method === 'PUT')).toBe(false);
+  });
+
+  it('저장할 때 다른 단계에 오류가 있으면 그 단계로 이동해 입력에 포커스를 준다', async () => {
+    const { requests } = setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await goTo(user, '거주지');
+    await user.type(screen.getByLabelText('거주지 (시·군·구)'), '광진구');
+    await save(user);
+    await waitFor(() => expect(current()).toHaveAccessibleName('거주지'));
+    expect(screen.getByText('시·도를 먼저 고르세요.')).toBeInTheDocument();
+    expect(screen.getByLabelText('거주지 (시·군·구)')).toHaveFocus();
+    expect(requests.some((r) => r.method === 'PUT')).toBe(false);
+  });
+
+  it('저장 완료 화면에서 공고로 가거나 1단계부터 다시 고칠 수 있다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await save(user);
+    await savedTitle();
+    expect(
+      screen.getByRole('link', { name: '맞춤 공고 보기' }),
+    ).toHaveAttribute('href', '/');
+    await user.click(screen.getByRole('button', { name: '프로필 수정' }));
+    expect(current()).toHaveAccessibleName('학적');
+    expect(screen.getByLabelText('학년')).toHaveValue('3');
+  });
+
+  it('브라우저 저장소가 막히면 저장 완료 화면에서 알려준다', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    const blocked = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('blocked');
+      });
+    await save(user);
+    await savedTitle();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '브라우저 저장소가 막혀 있어',
+    );
+    blocked.mockRestore();
+  });
+
+  it('저장이 403 STUDENT_NOT_VERIFIED면 마지막 단계에서 인증 화면으로 보낸다', async () => {
+    mockApi({
+      ...loggedInHandlers(),
+      'GET /me/profile': () => apiError(404, 'NOT_FOUND', '없음'),
+      'PUT /me/profile': () =>
+        apiError(403, 'STUDENT_NOT_VERIFIED', '재학생 인증이 필요합니다'),
+    });
+    const user = userEvent.setup();
+    renderRoute('/profile');
+    await fillBasics(user);
+    await save(user);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '재학생 인증' }),
+    ).toBeInTheDocument();
+  });
+
+  it('1단계에서 재학생 인증 화면으로 갈 수 있다', async () => {
+    setup();
+    renderRoute('/profile');
+    expect(
+      await screen.findByRole('link', { name: '재학생 인증 정보' }),
+    ).toHaveAttribute('href', '/verify-student');
   });
 });

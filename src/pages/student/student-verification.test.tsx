@@ -64,7 +64,7 @@ function verifiableApi(
 
 async function openPortal(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
-    await screen.findByRole('button', { name: '포털로 인증하기 선택' }),
+    await screen.findByRole('button', { name: '포털로 인증하기' }),
   );
 }
 
@@ -243,9 +243,7 @@ describe('포털 인증', () => {
         screen.getByRole('region', { name: '학교 메일 인증' }),
       ).getByLabelText('학교 메일 주소'),
     ).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: '포털로 인증하기 선택' }),
-    );
+    await user.click(screen.getByRole('button', { name: '포털로 인증하기' }));
     expect(
       screen.getByRole('button', { name: '포털로 인증하기' }),
     ).toBeDisabled();
@@ -319,7 +317,7 @@ describe('학교 메일 인증', () => {
     const user = userEvent.setup();
     renderRoute('/verify-student');
     await user.click(
-      await screen.findByRole('button', { name: '학교 메일로 인증하기 선택' }),
+      await screen.findByRole('button', { name: '학교 메일로 인증하기' }),
     );
     await user.type(screen.getByLabelText('학교 메일 주소'), 'a@gmail.com');
     await user.click(
@@ -333,14 +331,14 @@ describe('학교 메일 인증', () => {
     expect(requests.some((r) => r.path.endsWith('/email'))).toBe(false);
   });
 
-  it('202 후 "메일을 확인하세요"와 로컬 BE 로그 안내를 보여준다', async () => {
+  it('202 후 "메일을 확인하세요"를 개발용 문구 없이 보여준다', async () => {
     const { requests } = verifiableApi({
       'POST /me/student-verification/email': () => json(202),
     });
     const user = userEvent.setup();
     renderRoute('/verify-student');
     await user.click(
-      await screen.findByRole('button', { name: '학교 메일로 인증하기 선택' }),
+      await screen.findByRole('button', { name: '학교 메일로 인증하기' }),
     );
     await user.type(screen.getByLabelText('학교 메일 주소'), 'me@sju.ac.kr');
     await user.click(
@@ -349,7 +347,7 @@ describe('학교 메일 인증', () => {
     expect(
       await screen.findByRole('heading', { name: '메일을 확인하세요' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/BE 서버 로그/)).toBeInTheDocument();
+    expect(screen.queryByText(/BE|로컬|개발 환경/)).not.toBeInTheDocument();
     expect(requests.find((r) => r.path.endsWith('/email'))?.body).toEqual({
       sjuEmail: 'me@sju.ac.kr',
     });
@@ -367,7 +365,7 @@ describe('학교 메일 인증', () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/verify-student');
     await user.click(
-      await screen.findByRole('button', { name: '학교 메일로 인증하기 선택' }),
+      await screen.findByRole('button', { name: '학교 메일로 인증하기' }),
     );
     await user.type(screen.getByLabelText('학교 메일 주소'), 'me@sju.ac.kr');
     await user.click(
@@ -386,8 +384,14 @@ describe('학교 메일 인증', () => {
     const user = userEvent.setup();
     renderRoute('/verify-student-email?token=abc');
     expect(
-      await screen.findByText(/재학생 인증이 완료되었습니다/),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: '재학생 인증이 끝났어요',
+      }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '이제 프로필을 입력하면 맞춤 판정을 볼 수 있습니다.',
+    );
     expect(
       requests.find((r) => r.path.endsWith('/email/confirm'))?.body,
     ).toEqual({ token: 'abc' });
@@ -446,7 +450,7 @@ describe('미인증 가드', () => {
     ).toBeInTheDocument();
   });
 
-  it('공고 목록은 보이고 배너는 "재학생 인증 후 맞춤 판정"이며 판정을 부르지 않는다', async () => {
+  it('공고 목록은 보이고 배너는 재학생 인증을 안내하며 판정을 부르지 않는다', async () => {
     const { requests } = mockApi({
       ...unverifiedHandlers(),
       'GET /scholarships': () =>
@@ -455,13 +459,13 @@ describe('미인증 가드', () => {
     renderRoute('/');
     const banner = await screen.findByRole('note');
     expect(banner).toHaveTextContent(
-      '재학생 인증 후 맞춤 판정을 볼 수 있습니다.',
+      '재학생 인증을 하면 맞춤 판정을 쓸 수 있습니다.',
     );
     expect(
       within(banner).getByRole('link', { name: '재학생 인증' }),
     ).toHaveAttribute('href', '/verify-student');
     expect(
-      await screen.findByRole('heading', { level: 1, name: '공고 목록' }),
+      await screen.findByRole('heading', { level: 2, name: '공고 목록' }),
     ).toBeInTheDocument();
     expect(requests.some((r) => r.path === '/me/judgments')).toBe(false);
   });
@@ -476,7 +480,7 @@ describe('미인증 가드', () => {
     });
     renderRoute('/');
     expect(await screen.findByRole('note')).toHaveTextContent(
-      '재학생 인증 후 맞춤 판정을 볼 수 있습니다.',
+      '재학생 인증을 하면 맞춤 판정을 쓸 수 있습니다.',
     );
   });
 
@@ -495,6 +499,12 @@ describe('미인증 가드', () => {
     );
     await user.type(screen.getByLabelText('학년'), '3');
     await user.selectOptions(screen.getByLabelText('주전공'), 'history');
+    await user.click(
+      within(screen.getByRole('navigation', { name: '프로필 단계' })).getByRole(
+        'button',
+        { name: '소득' },
+      ),
+    );
     await user.click(screen.getByRole('button', { name: '저장' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: '재학생 인증' }),

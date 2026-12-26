@@ -7,7 +7,14 @@ import {
   authErrorMessage,
   verifyEmail,
 } from '../../api/auth';
-import { buttonClass, Field, inputClass } from '../../components/Field';
+import {
+  buttonClass,
+  Field,
+  inputClass,
+  linkButtonClass,
+} from '../../components/Field';
+import mailIcon from '../../assets/icons/mail-32-red.svg';
+import { NoticeIcon, NoticePage } from './AuthParts';
 
 type Values = { password: string };
 
@@ -18,15 +25,15 @@ export function VerifyEmailPage() {
   const token = params.get('token');
 
   return (
-    <section className="mx-auto max-w-sm space-y-3">
-      <h1 className="text-xl font-bold">메일 인증</h1>
+    <NoticePage title="메일 인증">
+      <NoticeIcon src={mailIcon} />
       {token ? (
         // 다른 링크로 바뀌면 입력과 결과를 처음부터 다시 시작한다
         <VerifyForm key={token} token={token} />
       ) : (
         <LinkFailed message="인증 링크가 올바르지 않습니다." />
       )}
-    </section>
+    </NoticePage>
   );
 }
 
@@ -34,13 +41,13 @@ export function VerifyEmailPage() {
 function LinkFailed({ message }: { message: string }) {
   return (
     <>
-      <p role="alert" className="text-red-700">
+      <p role="alert" className="text-brand">
         {message}
       </p>
-      <p className="text-sm text-gray-600">
+      <p className="text-[14px] text-muted">
         로그인 화면에서 인증 메일을 다시 받을 수 있습니다.
       </p>
-      <Link to="/login" className="underline">
+      <Link to="/login" className={`${linkButtonClass} w-full`}>
         로그인 화면으로
       </Link>
     </>
@@ -94,10 +101,12 @@ function VerifyForm({ token }: { token: string }) {
     return (
       <>
         <p role="status">
-          메일 인증이 완료되었습니다. 이제 로그인할 수 있습니다.
+          메일 인증이 완료되었습니다.
+          <br />
+          이제 로그인할 수 있습니다.
         </p>
-        <Link to="/login" className="underline">
-          로그인하기
+        <Link to="/login" className={`${linkButtonClass} w-full`}>
+          로그인하러 가기
         </Link>
       </>
     );
@@ -111,16 +120,14 @@ function VerifyForm({ token }: { token: string }) {
 
   return (
     <>
-      <p className="text-sm text-gray-600">
-        가입할 때 정한 비밀번호를 입력하면 인증이 완료됩니다.
-      </p>
-      <p className="text-sm text-gray-600">
+      <p>가입할 때 정한 비밀번호를 입력하면 인증이 완료됩니다.</p>
+      <p className="text-[14px] text-muted">
         본인이 가입하지 않았는데 메일을 받았다면 아무것도 입력하지 마세요.
       </p>
       <form
         onSubmit={(e) => void handleSubmit(submit)(e)}
         noValidate
-        className="space-y-3"
+        className="flex w-full flex-col gap-5"
       >
         <Field
           id="verify-password"
@@ -145,12 +152,16 @@ function VerifyForm({ token }: { token: string }) {
           />
         </Field>
         {failure && (
-          <p id="verify-failure" role="alert" className="text-sm text-red-700">
+          <p
+            id="verify-failure"
+            role="alert"
+            className="text-[13px] text-brand"
+          >
             {failure.message}
           </p>
         )}
         {failure?.mismatch && (
-          <p className="text-sm text-gray-600">
+          <p className="text-[13px] text-muted">
             비밀번호가 기억나지 않으면{' '}
             <Link to="/signup" className="underline">
               다시 가입

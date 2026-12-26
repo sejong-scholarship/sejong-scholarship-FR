@@ -97,7 +97,9 @@ describe('마감 캘린더 화면', () => {
     await screen.findByText('2026년 12월');
     expect(cell('2026-12-17')).toHaveAttribute('aria-current', 'date');
     expect(cell('2026-12-17')).toHaveAccessibleName('12월 17일 (오늘)');
-    expect(cell('2026-12-20')).toHaveAccessibleName('12월 20일, 마감 2건');
+    expect(cell('2026-12-20')).toHaveAccessibleName(
+      '12월 20일, 마감 2건, 마감 3일 이내',
+    );
     expect(
       month().queryByText('이 달에는 표시할 마감 일정이 없습니다'),
     ).toBeNull();
@@ -129,7 +131,7 @@ describe('마감 캘린더 화면', () => {
     await screen.findByText('2026년 12월');
     await user.click(cell('2026-12-20'));
     const dayList = within(screen.getByTestId('day-list'));
-    expect(dayList.getByText('12월 20일 마감 공고')).toBeInTheDocument();
+    expect(dayList.getByText('12월 20일 마감')).toBeInTheDocument();
     expect(dayList.getByRole('link', { name: '지원가능장학' })).toHaveAttribute(
       'href',
       `/scholarships/${A.id}`,
@@ -164,21 +166,58 @@ describe('마감 캘린더 화면', () => {
     expect(within(cell('2026-12-22')).getByText('지원불가장학')).toBeVisible();
   });
 
-  it('칸 칩은 최종 판정 색, 상세 목록은 판정 배지를 쓴다', async () => {
+  it('칸은 임박·지난 마감을 구분하고 판정은 문구와 상세 배지로 남긴다', async () => {
     const user = userEvent.setup();
     api();
     renderRoute('/calendar');
-    await waitFor(() => expect(cell('2026-12-20')).toBeVisible());
     await screen.findByLabelText('맞춤 판정');
     const chipOf = (id: string) =>
       document.querySelector<HTMLElement>(`[data-chip="${id}"]`)!;
-    expect(chipOf(A.id).className).toContain('bg-green-100');
-    expect(chipOf(B.id).className).toContain('bg-yellow-100');
-    expect(chipOf(P.id).className).toContain('bg-gray-200');
+    await waitFor(() => expect(chipOf(A.id)).not.toBeNull());
+    expect(chipOf(A.id)).toHaveAttribute('data-tone', 'urgent');
+    expect(chipOf(P.id)).toHaveAttribute('data-tone', 'closed');
+    expect(chipOf(A.id)).toHaveAttribute('title', '지원가능장학 · 지원 가능');
+    expect(chipOf(B.id)).toHaveAttribute('title', '확인필요장학 · 확인 필요');
+    expect(chipOf(P.id)).toHaveAttribute('title', '지난장학 · 마감');
+    expect(cell('2026-12-20')).toHaveAccessibleName(
+      '12월 20일, 마감 2건, 마감 3일 이내, 지원 가능 1건, 확인 필요 1건',
+    );
+    expect(cell('2026-12-10')).toHaveAccessibleName(
+      '12월 10일, 마감 1건, 지난 마감',
+    );
+    await user.click(screen.getByRole('button', { name: '다음 달' }));
+    expect(chipOf(D.id)).toHaveAttribute('data-tone', 'normal');
+    await user.click(screen.getByRole('button', { name: '오늘' }));
     await user.click(cell('2026-12-20'));
     const dayList = within(screen.getByTestId('day-list'));
     expect(dayList.getByText('지원 가능')).toBeInTheDocument();
     expect(dayList.getByText('확인 필요')).toBeInTheDocument();
+  });
+
+  it('날짜를 고르기 전에는 이 달의 가장 가까운 마감일을 보여준다(모바일)', async () => {
+    const user = userEvent.setup();
+    mockApi({ ...anonymous, 'GET /scholarships': list(all) });
+    renderRoute('/calendar');
+    const dayList = await screen.findByTestId('day-list');
+    expect(dayList).toHaveClass('md:hidden');
+    expect(within(dayList).getByText('12월 20일 마감')).toBeInTheDocument();
+    await user.click(cell('2026-12-22'));
+    expect(screen.getByTestId('day-list')).not.toHaveClass('md:hidden');
+    await user.click(screen.getByRole('button', { name: '이전 달' }));
+    expect(screen.queryByTestId('day-list')).toBeNull();
+  });
+
+  it('칸에 다 못 보이는 공고는 "+N건"을 누르면 모두 보인다', async () => {
+    const user = userEvent.setup();
+    const many = [1, 2, 3, 4].map((n) =>
+      mk(n, `장학${n}`, '2026-12-20T14:59:59.000Z'),
+    );
+    mockApi({ ...anonymous, 'GET /scholarships': list(many) });
+    renderRoute('/calendar');
+    await user.click(await screen.findByText('+2건'));
+    expect(
+      within(screen.getByTestId('day-list')).getAllByRole('link'),
+    ).toHaveLength(4);
   });
 
   it('모바일용 "다가오는 마감" 목록은 지난 마감을 빼고 마감순으로 보여준다', async () => {
@@ -219,6 +258,9 @@ describe('마감 캘린더 화면', () => {
   });
 });
 
+// 캘린더 화면의 버튼 문구
+const ICS_BUTTON = '내 캘린더에 추가 (.ics)';
+
 describe('.ics 내보내기', () => {
   const ics = (skipped = '0') =>
     new Response('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', {
@@ -251,7 +293,7 @@ describe('.ics 내보내기', () => {
 
   async function openPanel(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByLabelText('맞춤 판정');
-    await user.click(screen.getByRole('button', { name: '내 캘린더에 추가' }));
+    await user.click(screen.getByRole('button', { name: ICS_BUTTON }));
     return screen.getByRole('list', { name: '내보낼 공고' });
   }
 
@@ -322,16 +364,27 @@ describe('.ics 내보내기', () => {
     mockApi({ ...anonymous, 'GET /scholarships': list(all) });
     renderRoute('/calendar');
     await screen.findByText('2026년 12월');
-    await user.click(screen.getByRole('button', { name: '내 캘린더에 추가' }));
+    await user.click(screen.getByRole('button', { name: ICS_BUTTON }));
     const panel = document.getElementById(
       screen
-        .getByRole('button', { name: '내 캘린더에 추가' })
+        .getByRole('button', { name: ICS_BUTTON })
         .getAttribute('aria-controls')!,
     )!;
     expect(within(panel).getByRole('link', { name: '로그인' })).toHaveAttribute(
       'href',
       '/login',
     );
+  });
+
+  it('Escape로 패널을 닫고 버튼으로 돌아간다', async () => {
+    const user = userEvent.setup();
+    api();
+    renderRoute('/calendar');
+    await openPanel(user);
+    await user.click(screen.getByRole('button', { name: '모두 해제' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('list', { name: '내보낼 공고' })).toBeNull();
+    expect(screen.getByRole('button', { name: ICS_BUTTON })).toHaveFocus();
   });
 
   it('공고 목록에서도 내보내기를 열 수 있다', async () => {
@@ -357,16 +410,25 @@ describe('목록·상세 마감 배지', () => {
     mockApi({ ...anonymous, 'GET /scholarships': list([today, A, D, E]) });
     renderRoute('/');
     await screen.findByText('오늘장학');
-    const badge = (name: string) =>
-      within(screen.getByText(name).closest('li')!).getByTestId(
-        'deadline-badge',
-      );
-    expect(badge('오늘장학')).toHaveTextContent('오늘 마감');
-    expect(badge('오늘장학')).toHaveAttribute('data-urgent', 'true');
-    expect(badge('지원가능장학')).toHaveTextContent('D-3');
-    expect(badge('내년장학')).toHaveTextContent('D-19');
-    expect(badge('내년장학')).not.toHaveAttribute('data-urgent');
-    expect(badge('상시장학')).toHaveTextContent('상시');
+    // 모바일용과 데스크톱용 두 벌이 있고 CSS가 하나만 보여준다. 둘 다 같아야 한다.
+    const badges = (name: string) => {
+      const found = within(
+        screen.getByText(name).closest('li')!,
+      ).getAllByTestId('deadline-badge');
+      expect(found).toHaveLength(2);
+      return found;
+    };
+    for (const el of badges('오늘장학')) {
+      expect(el).toHaveTextContent('오늘 마감');
+      expect(el).toHaveAttribute('data-urgent', 'true');
+    }
+    for (const el of badges('지원가능장학'))
+      expect(el).toHaveTextContent('D-3');
+    for (const el of badges('내년장학')) {
+      expect(el).toHaveTextContent('D-19');
+      expect(el).not.toHaveAttribute('data-urgent');
+    }
+    for (const el of badges('상시장학')) expect(el).toHaveTextContent('상시');
   });
 
   it('상세에도 마감 배지를 보여준다', async () => {
@@ -429,7 +491,7 @@ describe('.ics 가져오기 안내', () => {
     api();
     renderRoute('/calendar');
     await screen.findByLabelText('맞춤 판정');
-    await user.click(screen.getByRole('button', { name: '내 캘린더에 추가' }));
+    await user.click(screen.getByRole('button', { name: ICS_BUTTON }));
     await user.click(screen.getByText('캘린더에 가져오는 방법'));
     expect(
       screen.getByText(

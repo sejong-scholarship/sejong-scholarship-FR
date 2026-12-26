@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { PageContent } from '../components/Page';
 import { LoadingState } from '../components/status';
 import { useAuth } from './AuthContext';
 
@@ -6,7 +7,12 @@ import { useAuth } from './AuthContext';
 export function RequireAuth() {
   const { status } = useAuth();
   const location = useLocation();
-  if (status === 'loading') return <LoadingState label="로그인 확인 중…" />;
+  if (status === 'loading')
+    return (
+      <PageContent>
+        <LoadingState label="로그인 확인 중…" />
+      </PageContent>
+    );
   if (status === 'anonymous')
     return (
       <Navigate

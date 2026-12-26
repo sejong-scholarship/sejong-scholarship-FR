@@ -36,6 +36,8 @@ const navItems = [
     tab: '프로필',
     icon: userIcon,
     activeIcon: userActive,
+    // 재학생 인증은 프로필을 쓰기 위한 앞 단계다
+    also: '/verify-student',
   },
 ];
 

@@ -34,7 +34,7 @@
     color: var(--color-ink);
     background: #fff;
     font-size: 14px;
-    line-height: normal; /* Figma의 줄 높이 Auto와 같다 */
+    line-height: 1.2; /* Figma의 줄 높이 Auto가 이 값으로 그려져 있다 */
     word-break: keep-all;
     overflow-wrap: anywhere;
   }
