@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { markSession } from './auth/session';
 import { storeTestAdminSession } from './test/admin-fixtures';
+import { CONTACT_EMAIL } from './pages/legal/contact';
 import { apiError, json, mockApi } from './test/mock-api';
 import { renderRoute } from './test/render-route';
 
@@ -97,6 +98,14 @@ describe('라우팅', () => {
     expect(
       within(nav).getByRole('link', { name: '개인정보 처리방침' }),
     ).toHaveAttribute('href', '/privacy');
+  });
+
+  it('푸터에 문의 메일이 있다', async () => {
+    renderRoute('/');
+    const footer = await screen.findByRole('contentinfo');
+    expect(
+      within(footer).getByRole('link', { name: CONTACT_EMAIL }),
+    ).toHaveAttribute('href', `mailto:${CONTACT_EMAIL}`);
   });
 
   it('서버에 연결할 수 없을 때만 푸터에 알린다', async () => {
