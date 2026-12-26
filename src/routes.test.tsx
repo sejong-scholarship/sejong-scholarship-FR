@@ -78,8 +78,17 @@ describe('라우팅', () => {
     expect(nav).toBeInTheDocument();
   });
 
-  it('레이아웃 하단에 서버 상태를 보여준다', async () => {
+  it('메뉴에 관리자 화면을 드러내지 않는다', async () => {
     renderRoute('/');
-    expect(await screen.findByText('서버 정상')).toBeInTheDocument();
+    await screen.findByRole('navigation', { name: '주요 메뉴' });
+    expect(screen.queryByRole('link', { name: '관리자' })).toBeNull();
+  });
+
+  it('서버에 연결할 수 없을 때만 푸터에 알린다', async () => {
+    mockApi({ 'GET /health': () => apiError(500, 'INTERNAL', '오류') });
+    renderRoute('/');
+    expect(
+      await screen.findByRole('button', { name: '다시 확인' }),
+    ).toBeInTheDocument();
   });
 });

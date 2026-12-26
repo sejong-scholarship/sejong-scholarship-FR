@@ -87,7 +87,9 @@ describe('재학생 인증 화면', () => {
     expect(
       screen.getByRole('region', { name: '학교 메일 인증' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('재학생 인증 필요')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /재학생 인증 필요/ }),
+    ).toBeInTheDocument();
   });
 
   it('로그인 전이면 로그인으로 보낸다', async () => {
@@ -108,7 +110,9 @@ describe('재학생 인증 화면', () => {
     expect(
       screen.getByText(/학교 메일 인증/, { selector: 'p' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('재학생 인증됨')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /재학생 인증됨/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '포털 인증' })).toBeNull();
     await user.click(screen.getByRole('button', { name: '다시 인증하기' }));
     expect(
@@ -163,7 +167,9 @@ describe('포털 인증', () => {
     expect(screen.getByLabelText('재학 상태')).toHaveValue('on_leave');
     expect(screen.getByLabelText('주전공')).toHaveValue('history');
     expect(screen.getByText(/미리 채웠습니다/)).toBeInTheDocument();
-    expect(screen.getByText('재학생 인증됨')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /재학생 인증됨/ }),
+    ).toBeInTheDocument();
     expect(requests.find((r) => r.path.endsWith('/portal'))?.body).toEqual({
       studentId: '21000000',
       password: SECRET,
@@ -367,7 +373,9 @@ describe('학교 메일 인증', () => {
     await user.click(
       screen.getByRole('button', { name: '학교 메일로 인증하기' }),
     );
-    expect(await screen.findByText('재학생 인증됨')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: /재학생 인증됨/ }),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/profile'),
     );
@@ -383,7 +391,9 @@ describe('학교 메일 인증', () => {
     expect(
       requests.find((r) => r.path.endsWith('/email/confirm'))?.body,
     ).toEqual({ token: 'abc' });
-    expect(await screen.findByText('재학생 인증됨')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: /재학생 인증됨/ }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: '프로필 입력하기' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: '프로필' }),

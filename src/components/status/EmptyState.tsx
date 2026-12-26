@@ -9,12 +9,10 @@ type Props = {
 
 export function EmptyState({ title, description, action }: Props) {
   return (
-    <div className="rounded border border-dashed border-gray-300 py-10 text-center">
-      <p className="font-medium">{title}</p>
-      {description && (
-        <p className="mt-1 text-sm text-gray-500">{description}</p>
-      )}
-      {action && <div className="mt-4">{action}</div>}
+    <div className="flex flex-col items-start gap-2.5 border-b border-line py-5">
+      <p className="text-[16px] font-bold">{title}</p>
+      {description && <p className="leading-[21px]">{description}</p>}
+      {action}
     </div>
   );
 }

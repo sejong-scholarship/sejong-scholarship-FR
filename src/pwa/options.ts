@@ -1,7 +1,7 @@
 import type { VitePWAOptions } from 'vite-plugin-pwa';
 
 // PWA 설정 (PRD-007 §5-1). vite.config.ts가 쓰고, 테스트가 같은 객체를 검증한다.
-export const THEME_COLOR = '#1e3a8a';
+export const THEME_COLOR = '#b3162e';
 
 export const pwaOptions: Partial<VitePWAOptions> = {
   // 새 버전은 자동 적용하지 않고 "새로고침" 안내를 거쳐 적용한다.

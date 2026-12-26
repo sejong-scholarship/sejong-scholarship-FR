@@ -336,7 +336,9 @@ describe('로그인', () => {
     );
     await user.type(screen.getByLabelText('비밀번호'), 'whatever-pw-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
-    expect(await screen.findByText(USER.email)).toBeInTheDocument();
+    expect(
+      await screen.findByTitle(new RegExp(`^${USER.email}`)),
+    ).toBeInTheDocument();
     expect(getAccessToken()).toBe('tok-login');
     expect(JSON.stringify(Object.entries(window.localStorage))).not.toContain(
       'tok-login',
@@ -378,7 +380,9 @@ describe('로그인', () => {
     });
     const user = userEvent.setup();
     renderRoute('/');
-    expect(await screen.findByText(USER.email)).toBeInTheDocument();
+    expect(
+      await screen.findByTitle(new RegExp(`^${USER.email}`)),
+    ).toBeInTheDocument();
     const refresh = requests.find((r) => r.path === '/auth/refresh');
     expect(refresh).toBeDefined();
     await user.click(screen.getByRole('button', { name: '로그아웃' }));
@@ -473,7 +477,7 @@ describe('401 → refresh → 재요청', () => {
         broken ? apiError(401, 'UNAUTHORIZED', 'x') : json(200, USER),
     });
     renderRoute('/');
-    await screen.findByText(USER.email);
+    await screen.findByTitle(new RegExp(`^${USER.email}`));
     broken = true;
     await expect(
       apiRequest('GET', '/me', { auth: true }),

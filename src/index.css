@@ -1,1 +1,62 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/noto-sans-kr';
+@import '@fontsource-variable/inter';
+
+/* 디자인 토큰. 원본은 Figma "스타일 가이드" (색은 여기 이름으로만 쓴다) */
+@theme {
+  --font-sans:
+    'Noto Sans KR Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  /* 숫자·영문 (D-day, 메일 주소 등) */
+  --font-num: 'Inter Variable', 'Noto Sans KR Variable', sans-serif;
+
+  --color-brand: #b3162e; /* 브랜드, 주요 버튼 */
+  --color-brand-dark: #7d0e20; /* 히어로, 강조 */
+  --color-brand-soft: #fbebed; /* 근거, 제한된 강조 */
+  --color-surface: #f6f4f2; /* 보조 영역 */
+  --color-ink: #231f20; /* 본문, 푸터 */
+  --color-muted: #6f6868; /* 보조 글자 */
+  --color-placeholder: #9a9292;
+  --color-line: #dedad7; /* 구분선 */
+  --color-control: #d8d0cc; /* 버튼·입력 테두리 */
+  --color-skeleton: #eae7e4;
+
+  /* 판정: 배경 없이 글자색과 아이콘으로 구분한다 */
+  --color-ok: #1c7a43;
+  --color-warn: #8a5a00;
+  --color-off: #5a5454;
+
+  --color-hero-sub: #f6d5da;
+  --color-footer-sub: #bdb4b0;
+}
+
+@layer base {
+  body {
+    color: var(--color-ink);
+    background: #fff;
+    font-size: 14px;
+    line-height: normal; /* Figma의 줄 높이 Auto와 같다 */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  [type='checkbox'] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+/* 상단 배너 곡면. 낮은 배너는 아래쪽 기준으로 잘린다 */
+@utility hero-banner {
+  background: var(--color-brand) url('./assets/banner-mobile.svg') right
+    bottom / cover no-repeat;
+
+  @media (width >= 48rem) {
+    background-image: url('./assets/banner-desktop.svg');
+  }
+}

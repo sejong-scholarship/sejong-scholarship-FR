@@ -1,10 +1,10 @@
 import { useHealth } from '../api/health';
 
-/** 레이아웃 하단의 BE 연결 상태. React Query 사용 예시. */
+/** 서버에 문제가 있을 때만 푸터에 알린다. */
 export function ServerStatus() {
   const { data, isPending, isError, refetch } = useHealth();
 
-  if (isPending) return <span role="status">서버 확인 중…</span>;
+  if (isPending) return null;
   if (isError) {
     return (
       <span>
@@ -19,6 +19,6 @@ export function ServerStatus() {
       </span>
     );
   }
-  if (data.status === 'ok') return <span>서버 정상</span>;
+  if (data.status === 'ok') return null;
   return <span>서버 오류 (DB {data.db === 'up' ? '정상' : '연결 끊김'})</span>;
 }
